@@ -222,3 +222,22 @@
   .career a[href^="https"]::after { content: " (" attr(href) ")"; }
   .career h3 button { color: black; text-decoration: none; }
 }
+
+.xp-root .xp-win-body :is(button, a, input, summary):focus-visible {
+  outline: 2px solid #0a246a;
+  outline-offset: 1px;
+  box-shadow: 0 0 0 1px white;
+}
+.xp-root .xp-term__input:focus-visible { outline-color: #7fcf7f; }
+.xp-root .xp-win:focus { outline: none; }
+.xp-root .xp-startmenu__list--places { background: linear-gradient(#376cca, #2858af); }
+.xp-root .xp-startmenu__list button:hover .xp-startmenu__sub { color: white; }
+.xp-root .xp-win-body .ide-menu__list { max-height: min(60dvh, 190px); overflow-y: auto; }
+@container xpwin (max-width: 27rem) {
+  .xp-win-body .ide-menu:last-child .ide-menu__list { right: 0; left: auto; min-width: 9rem; }
+  .xp-win-body .ide-menu:nth-last-child(2) .ide-menu__list { left: -70px; }
+  .xp-root .doc.introduction p { margin: 7px 0; }
+  .xp-root .identity { padding-bottom: 8px; }
+  .xp-root .greeting { font-size: 11px; }
+  .xp-root .xp-wordpad__page { padding-top: 10px; }
+}

@@ -14,7 +14,7 @@ import {
   type ShellAction,
 } from "@/lib/shell";
 import { BOOT_STORAGE_KEY } from "@/lib/boot";
-import { BootGate, BootIntro } from "@/components/boot-intro";
+import { BootIntro } from "@/components/boot-intro";
 import { clampSplit, isTermToggleKey } from "@/lib/split";
 
 type LogLine = {
@@ -39,7 +39,13 @@ export function Workspace({
   const { copyEmail, copyState } = useCopyEmail();
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
-  const [boot, setBoot] = useState<"unknown" | "on" | "off">("unknown");
+  const [boot, setBoot] = useState<"on" | "off">(() => {
+    try {
+      if (new URLSearchParams(location.search).has("boot")) return "on";
+      if (sessionStorage.getItem(BOOT_STORAGE_KEY) === "1") return "off";
+    } catch { /* private mode */ }
+    return "on";
+  });
   const [log, setLog] = useState<LogLine[]>(() => [
     {
       id: 0,
@@ -88,24 +94,6 @@ export function Workspace({
   useEffect(() => {
     logEnd.current?.scrollIntoView({ block: "end" });
   }, [log]);
-
-  useEffect(() => {
-    try {
-      const replay = new URLSearchParams(window.location.search).has("boot");
-      if (replay) {
-        sessionStorage.removeItem(BOOT_STORAGE_KEY);
-        setBoot("on");
-        return;
-      }
-      if (sessionStorage.getItem(BOOT_STORAGE_KEY) === "1") {
-        setBoot("off");
-        return;
-      }
-    } catch {
-      /* private mode */
-    }
-    setBoot("on");
-  }, []);
 
   const finishBoot = useCallback(() => {
     try {
@@ -339,7 +327,6 @@ export function Workspace({
     <>
       <span role="status" className="sr-only">{copyState === "error" ? "Clipboard blocked" : copyState === "success" ? "Email copied" : ""}</span>
       {boot === "on" ? <BootIntro onDone={finishBoot} /> : null}
-      {boot === "unknown" ? <BootGate /> : null}
     <div
       ref={shellRef}
       className="shell"
@@ -540,7 +527,7 @@ function Split({
       type="button"
       className={`split split--${axis}`}
       aria-label={label}
-      aria-orientation={axis === "x" ? "vertical" : "horizontal"}
+      onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") onReset(); }}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}

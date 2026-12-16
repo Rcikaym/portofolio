@@ -7,7 +7,7 @@ export const profile = {
   home: "~/fadlan",
   role: "Software Engineer",
   headline: "Software Engineer | Full-Stack Development & Industrial Automation",
-  summary: "I build web applications, backend systems, and industrial automation software. My work ranges from a patient portal for healthcare to a manufacturing execution system that reads data from Siemens PLCs.",
+  summary: "I build web apps, backend systems, and industrial automation software. My work includes a patient portal and a manufacturing execution system.",
   availability: "Open to full-time and freelance opportunities",
   location: "Bekasi, Indonesia",
   email: "fdlnh12@gmail.com",

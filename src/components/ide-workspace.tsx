@@ -90,7 +90,7 @@ export function IdeWorkspace({
     return () => observer.disconnect();
   }, []);
   const [menu, setMenu] = useState<MenuId>(null);
-  const [helpOpen, setHelpOpen] = useState(false);
+  const help = useRef<HTMLDialogElement>(null);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [searchQ, setSearchQ] = useState("");
@@ -102,6 +102,11 @@ export function IdeWorkspace({
   const titleRef = useRef<HTMLElement>(null);
 
   const searchFieldId = useId();
+  useEffect(() => {
+    if (drawer && panel !== "search") {
+      root.current?.querySelector<HTMLButtonElement>(".ide-side__collapse")?.focus();
+    }
+  }, [drawer, panel]);
 
 
   const openFile = useCallback(
@@ -215,7 +220,8 @@ export function IdeWorkspace({
       }
       if (event.key === "Escape") {
         setMenu(null);
-        setHelpOpen(false);
+        help.current?.close();
+        titleRef.current?.querySelector<HTMLButtonElement>('.ide-menu__btn[aria-expanded="true"]')?.focus();
         setDrawer(false);
       }
     };
@@ -459,7 +465,7 @@ export function IdeWorkspace({
           <Menu id="help" label="Help" open={menu} setOpen={setMenu}>
             <MenuItem
               label="Keyboard"
-              onClick={() => runMenu(() => setHelpOpen(true))}
+              onClick={() => runMenu(() => help.current?.showModal())}
             />
           </Menu>
         </nav>
@@ -532,7 +538,10 @@ export function IdeWorkspace({
               className="ide-side__collapse"
               aria-label="Hide sidebar"
               title="Hide sidebar (⌘B)"
-              onClick={() => setSidebarOpen(false)}
+              onClick={() => {
+                setSidebarOpen(false);
+                titleRef.current?.querySelector<HTMLButtonElement>('[aria-controls="ide-side"]')?.focus();
+              }}
             >
               <ChevronsLeft size={14} strokeWidth={1.75} aria-hidden="true" />
             </button>
@@ -671,6 +680,17 @@ export function IdeWorkspace({
                   type="button"
                   role="tab"
                   aria-selected={selected}
+                  aria-controls={selected ? "ide-editor" : undefined}
+                  tabIndex={selected ? 0 : -1}
+                  onKeyDown={(e) => {
+                    if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return;
+                    e.preventDefault();
+                    const buttons = e.currentTarget.closest(".ide-tabs")!.querySelectorAll<HTMLButtonElement>('[role="tab"]');
+                    const next = e.key === "Home" ? 0 : e.key === "End" ? tabs.length - 1
+                      : (tabs.indexOf(path) + (e.key === "ArrowLeft" ? -1 : 1) + tabs.length) % tabs.length;
+                    buttons[next].focus();
+                    setOpenPath(tabs[next]);
+                  }}
                   className="ide-tab__btn"
                   onClick={() => setOpenPath(path)}
                 >
@@ -702,7 +722,7 @@ export function IdeWorkspace({
             </span>
           ))}
         </nav>
-        <section id="ide-editor" className="ide-canvas" aria-label={openName}>
+        <section id="ide-editor" role="tabpanel" tabIndex={-1} className="ide-canvas" aria-label={openName}>
           <ScrollArea key={openPath} className="editor-scroll">
             <FileView
               path={openPath}
@@ -741,14 +761,12 @@ export function IdeWorkspace({
         </p>
       </footer>
 
-      {helpOpen ? (
-        <dialog
+      <dialog
           className="ide-cmdk"
-          open
+          ref={help}
           aria-labelledby="ide-help-title"
-          onClose={() => setHelpOpen(false)}
           onClick={(event) => {
-            if (event.currentTarget === event.target) setHelpOpen(false);
+            if (event.currentTarget === event.target) help.current?.close();
           }}
         >
           <h2 id="ide-help-title">Keyboard</h2>
@@ -766,12 +784,11 @@ export function IdeWorkspace({
           <button
             type="button"
             className="ide-cmdk__dismiss"
-            onClick={() => setHelpOpen(false)}
+            onClick={() => help.current?.close()}
           >
             Close
           </button>
-        </dialog>
-      ) : null}
+      </dialog>
 
       <dialog
         ref={setPalette}
@@ -891,7 +908,23 @@ function Menu({
 }) {
   const shown = open === id;
   return (
-    <div className="ide-menu">
+    <div className="ide-menu" onKeyDown={(event) => {
+      if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
+      event.preventDefault();
+      const menu = event.currentTarget;
+      const backwards = event.key === "ArrowUp" || event.key === "End";
+      const jump = event.key === "End" || event.key === "Home";
+      setOpen(id);
+      requestAnimationFrame(() => {
+        const items = Array.from(menu.querySelectorAll<HTMLButtonElement>(".ide-menu__item"));
+        const index = items.indexOf(document.activeElement as HTMLButtonElement);
+        const next = index < 0 || jump ? (backwards ? items.length - 1 : 0)
+          : (index + (backwards ? -1 : 1) + items.length) % items.length;
+        items[next]?.focus();
+      });
+    }} onBlur={(event) => {
+      if (shown && !event.currentTarget.contains(event.relatedTarget)) setOpen(null);
+    }}>
       <button
         type="button"
         className="ide-menu__btn"
