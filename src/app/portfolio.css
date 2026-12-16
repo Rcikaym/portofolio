@@ -104,3 +104,14 @@
   .introduction .portfolio-actions { display: grid; grid-template-columns: 1fr 1fr; }
   .introduction .portfolio-button { min-height: 40px; padding: 4px; }
 }
+
+.skill-group { margin-block: 14px; }
+.skill-group summary { cursor: pointer; min-height: 32px; }
+.xp-root .skill-group summary, .xp-root .skill-group button { color: #003da0; font: 13px Tahoma, sans-serif; }
+.xp-root .skill-group p { margin-block: 3px; }
+.xp-root .doc .skill-group h2, .xp-root .doc .log h2 { color: #123f75; font-weight: bold; }
+.xp-root .doc .log { gap: 20px; }
+.xp-root .doc .log p { margin-bottom: 5px; }
+.xp-root .doc .log .log-org { color: #484848; }
+.xp-root .doc #credentials { font-size: 14px; font-weight: bold; }
+.xp-root .doc .log .index-link { white-space: normal; }

@@ -16,7 +16,7 @@ import {
   projectPath,
   projectRepoLinks,
   projects,
-  skills,
+  skillGroups,
   workProjects,
   type Project,
 } from "@/lib/content";
@@ -57,7 +57,7 @@ export function FileView({
     return <Experience onOpen={onOpen} />;
   }
   if (name === "skills.txt") {
-    return <Skills />;
+    return <Skills onOpen={onOpen} />;
   }
   if (name === "contact.sh") {
     return (
@@ -213,12 +213,12 @@ function About() {
 function Experience({ onOpen }: { onOpen: (path: string) => void }) {
   return (
     <article className="doc" id="experience">
-      <h1>experience.log</h1>
+      <h1>Work Experience</h1>
       <ol className="log">
         {experience.map((row) => {
           const linked =
             "workId" in row
-              ? workProjects.find((project) => project.id === row.workId)
+              ? [...workProjects, ...projects].find((project) => project.id === row.workId)
               : undefined;
           return (
             <li key={row.title} id={headingAnchor("job", row.title)}>
@@ -244,7 +244,7 @@ function Experience({ onOpen }: { onOpen: (path: string) => void }) {
         })}
       </ol>
       <p className="dim hint" id="credentials">
-        certs & school
+        Education, certifications and achievements
       </p>
       <ol className="log">
         {credentials.map((row) => (
@@ -268,18 +268,35 @@ function Experience({ onOpen }: { onOpen: (path: string) => void }) {
   );
 }
 
-function Skills() {
+export function SkillList({ onOpen }: { onOpen?: (path: string) => void }) {
+  return skillGroups.map(({ title, items }) => {
+    const examples = [...workProjects, ...projects].filter((project) =>
+      [project.language, ...project.stack].some((skill) => items.includes(skill)),
+    );
+    return (
+      <section className="skill-group" key={title}>
+        <h2>{title}</h2>
+        <p>{items.join(" · ")}</p>
+        {onOpen && examples.length > 0 && (
+          <details>
+            <summary>Projects using these skills</summary>
+            {examples.map((project) => (
+              <button key={project.id} className="project-shortcut" onClick={() => onOpen(projectPath(project))}>
+                {project.name} ({items.filter((item) => project.language === item || project.stack.includes(item)).join(", ")})
+              </button>
+            ))}
+          </details>
+        )}
+      </section>
+    );
+  });
+}
+
+function Skills({ onOpen }: { onOpen: (path: string) => void }) {
   return (
     <article className="doc" id="skills">
-      <h1>skills.txt</h1>
-      <p className="dim">
-        From the CV and shipped work — not a self-score.
-      </p>
-      <ul className="skills">
-        {skills.map((s) => (
-          <li key={s}>{s}</li>
-        ))}
-      </ul>
+      <h1>Technical Skills</h1>
+      <SkillList onOpen={onOpen} />
     </article>
   );
 }

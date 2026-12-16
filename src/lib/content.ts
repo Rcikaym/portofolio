@@ -18,9 +18,10 @@ export const profile = {
 } as const;
 
 export const about = [
-  "I build web software and the automation around it — TypeScript and Python most days, Next.js / NestJS / PostgreSQL when it is a product, PowerShell and PLC talk when it is a workshop.",
-  "Software Engineering graduate of SMKN 1 Kota Bekasi (2025). Current work: freelance tech lead at PT Kenteng Songo Advistama, on zavora.life, a Laravel clinical patient portal. Earlier: a Manufacturing Execution System at CV. Mesin Ngebut Canggih, a Python diagnostic tool at Kemendikdasmen that cut manual hardware inspection by about 80%, and NimeList at PT Bangun Kreatif Abadi.",
-  "BNSP Junior Coder. 1st place, LKS Web Technology — Bekasi City, then the West Java provincial round. TOEIC 855/990. Open to full-time or freelance work in web, backend, or automation.",
+  profile.summary,
+  "I graduated in Software Engineering from SMKN 1 Kota Bekasi in 2025. I now lead development on the Zavora patient portal as a freelance engineer at PT Kenteng Songo Advistama. Earlier, I built a manufacturing execution system, automated hardware diagnostics and worked on NimeList.",
+  "I hold a BNSP Junior Coder certification and scored 855/990 on TOEIC Listening & Reading. I won the Bekasi City LKS Web Technology competition and represented Bekasi at the West Java provincial round.",
+  profile.availability + ".",
 ] as const;
 
 export type ProjectRepo = { label: string; url: string };
@@ -196,56 +197,42 @@ export const featuredProjects = [...workProjects, ...projects]
   .filter((project) => project.featured)
   .sort((a, b) => a.featured! - b.featured!);
 
-export const skills = [
-  "TypeScript",
-  "JavaScript",
-  "Python",
-  "PHP",
-  "Go",
-  "SQL",
-  "Next.js",
-  "React",
-  "NestJS",
-  "FastAPI",
-  "Node.js",
-  "PostgreSQL",
-  "MySQL",
-  "TimescaleDB",
-  "Docker",
-  "REST APIs",
-  "PowerShell",
-  "PLC (Siemens S7 / snap7)",
-] as const;
+export const skillGroups = [
+  { title: "Frontend", items: ["TypeScript", "JavaScript", "React", "Next.js"] },
+  { title: "Backend", items: ["NestJS", "Laravel", "Node.js", "FastAPI", "REST APIs", "PHP", "Go"] },
+  { title: "Databases and infrastructure", items: ["PostgreSQL", "MySQL", "TimescaleDB", "SQL", "Docker"] },
+  { title: "Automation and industrial systems", items: ["Python", "PowerShell", "Siemens PLCs", "Snap7"] },
+];
+
+export const skills = skillGroups.flatMap((group) => group.items);
 
 export const experience = [
   {
     when: "2026",
-    title: "Tech lead & full-stack software engineer (freelance)",
+    title: "Tech Lead & Full-Stack Software Engineer (Freelance)",
     org: "PT Kenteng Songo Advistama · Aug 2026–Present",
-    detail:
-      "Freelance tech lead on zavora.life, a Laravel clinical patient portal. Redesigned the patient dashboard: a 1,400+ line clinical design-token system, a two-column view in place of the single-stream layout, a mobile-first bottom tab bar, and a consolidated secondary-tools hub. Fixed a recurring Leaflet/CARTO map-resizing bug with ResizeObserver and requestAnimationFrame, kept third-party map tiles out of the PWA service worker cache, and hardened Docker Nginx/PHP upload limits for facility CSV imports. 400+ lines of PHPUnit regression tests for layout, viewport, and CSV import.",
+    detail: "Led the redesign of Zavora, a Laravel patient portal. Reorganized the dashboard and mobile navigation around patient tasks and built a reusable clinical design system. Fixed recurring map and PWA caching issues, improved CSV imports and added regression tests.",
     workId: "zavora",
   },
   {
     when: "2026",
-    title: "Software engineer",
+    title: "Software Engineer",
     org: "CV. Mesin Ngebut Canggih (MNC) · Jun–Aug 2026",
-    detail:
-      "Sole developer on a Manufacturing Execution System: Siemens S7-200 SMART via snap7, dual PostgreSQL (TimescaleDB metrics + event-sourced config, sized for 20–200 machines), Docker stack on a Radxa E24C.",
+    detail: "Built a manufacturing execution system independently. Integrated Siemens PLCs with Python and Snap7, separated time-series metrics from event-sourced configuration and packaged the system with Docker for edge deployment. The design target was approximately 20–200 machines.",
+    workId: "plc-mes",
   },
   {
     when: "2025",
-    title: "IT support (part-time)",
+    title: "IT Support (Part-Time)",
     org: "Kemendikdasmen — Direktorat SMP · Jul 2025–Jul 2026",
-    detail:
-      "Python + PowerShell tool for system diagnostics and BIOS retrieval. Sequential diagnostic launcher for hardware checks. About 80% less time on manual inspection.",
+    detail: "Developed Python and PowerShell tools to run hardware diagnostics in sequence and retrieve BIOS information. Automating these checks reduced manual inspection time by approximately 80%.",
   },
   {
     when: "2024",
-    title: "Full-stack developer intern",
+    title: "Full-Stack Developer Intern",
     org: "PT Bangun Kreatif Abadi · Jul–Dec 2024",
-    detail:
-      "NimeList end-to-end: JWT auth, sessions, payment gateway, 15+ REST endpoints on NestJS, PostgreSQL schema, Next.js UI. Agile team, code review, merge conflicts.",
+    detail: "Built authentication, session management, payment integration and REST endpoints for NimeList with Next.js, NestJS and PostgreSQL. Worked with a teammate on code reviews, version control and merge conflicts.",
+    workId: "nimelist",
   },
 ] as const;
 
@@ -259,21 +246,21 @@ export const credentials = [
   },
   {
     when: "2025",
-    title: "Software Engineering (RPL)",
+    title: "Software Engineering graduate (RPL)",
     org: "SMKN 1 Kota Bekasi · Jul 2022–May 2025",
     detail:
       "Full-stack web and databases. Web Technologies LKS team, IT / coding club, BNSP student delegate.",
   },
   {
     when: "2024",
-    title: "Junior Coder — BNSP",
+    title: "BNSP Junior Coder certification",
     org: "Badan Nasional Sertifikasi Profesi · Dec 2024–Dec 2027",
     detail: "National occupational certification in software development.",
   },
   {
     when: "2024",
     title: "TOEIC Listening & Reading",
-    org: "855 / 990",
+    org: "855/990",
     detail: "English for technical and business contexts.",
   },
 ] as const;
