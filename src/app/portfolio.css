@@ -241,3 +241,9 @@
   .xp-root .greeting { font-size: 11px; }
   .xp-root .xp-wordpad__page { padding-top: 10px; }
 }
+
+@media (scripting: none) {
+  .boot-gate { display: none; }
+  .career a { color: #003da0; }
+  .career { max-width: 100%; }
+}

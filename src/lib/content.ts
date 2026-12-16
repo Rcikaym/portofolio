@@ -10,6 +10,7 @@ export const profile = {
   summary: "I build web apps, backend systems, and industrial automation software. My work includes a patient portal and a manufacturing execution system.",
   availability: "Open to full-time and freelance opportunities",
   location: "Bekasi, Indonesia",
+  url: "https://porto-fadlan.vercel.app",
   email: "fdlnh12@gmail.com",
   github: "https://github.com/Rcikaym",
   linkedin: "https://www.linkedin.com/in/fadlanhamsyari",
