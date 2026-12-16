@@ -32,7 +32,20 @@ export type Project = {
   filename: string;
   name: string;
   blurb: string;
+  /** Lower numbers appear first on the desktop. */
   featured?: number;
+  type?: string;
+  period?: string;
+  role?: string;
+  problem?: string;
+  solution?: string;
+  features?: string[];
+  implementation?: string[];
+  challenges?: string[];
+  outcome?: string;
+  screenshots?: { src: string; alt: string; width: number; height: number }[];
+  diagram?: "plc-edge";
+  video?: string;
   stack: string[];
   /** Primary public repo. Omitted for private client work. */
   repo?: string;
@@ -53,12 +66,19 @@ export const projects: Project[] = [
     filename: "nimelist.md",
     featured: 3,
     name: "NimeList",
-    blurb:
-      "Anime, series, and movie catalog. JWT auth, sessions, payment gateway, and 15+ REST endpoints. Next.js frontend; NestJS API on PostgreSQL.",
+    type: "Internship · PT Bangun Kreatif Abadi",
+    blurb: "A catalog for anime, series and movies with user accounts, persistent sessions and integrated payments.",
+    problem: "The catalog needed to support signed-in users and payments across a separate web interface and API.",
+    role: "Full-Stack Developer Intern, working with Akbar (github.com/akbarR1dho)",
+    solution: "I worked across the Next.js frontend and NestJS backend, connecting the catalog interface to REST endpoints backed by PostgreSQL.",
+    features: ["JWT authentication and session management", "Payment gateway integration"],
+    implementation: ["Worked on the PostgreSQL schema and NestJS REST API. Reviewed and merged code with my teammate."],
+    outcome: "Implemented account and payment functionality as part of an API with more than 15 REST endpoints.",
     stack: [
       "Next.js",
       "TypeScript",
       "NestJS",
+      "REST APIs",
       "PostgreSQL",
       "Tailwind CSS",
       "NextUI",
@@ -119,8 +139,16 @@ export const projects: Project[] = [
     filename: "jira-wanna-be.md",
     featured: 4,
     name: "Project & Task Management System",
-    blurb:
-      "Project and task board for a multi-discipline team. Kanban with dependency locks, role-aware actions, optimistic locking, and an audit trail. Next.js frontend; Hono API on PostgreSQL.",
+    type: "Full-stack assessment · NodeWave",
+    blurb: "A Kanban board that tracks task dependencies, shows actions by role and protects concurrent edits.",
+    problem: "A team working across disciplines needs to see blocked tasks, control who can act and avoid losing changes when two people edit the same task.",
+    role: "Full-stack developer for the NodeWave assessment",
+    solution: "I built a Kanban workflow with dependency locks and role-aware actions.",
+    implementation: [
+      "The Next.js frontend communicates with a separate Hono API using TanStack Query.",
+      "Prisma connects the API to PostgreSQL. Optimistic locking guards against conflicting updates.",
+    ],
+    outcome: "The board makes dependencies visible, prevents conflicting writes and provides an audit trail of changes.",
     stack: [
       "Next.js",
       "TypeScript",
@@ -155,8 +183,23 @@ export const workProjects: Project[] = [
     filename: "zavora.md",
     featured: 1,
     name: "Zavora — Clinical Patient Portal",
-    blurb:
-      "Laravel clinical patient portal. Redesigned the patient dashboard information architecture: a two-column view in place of the single-stream layout, a mobile-first bottom tab bar, and a consolidated secondary-tools hub, with a 1,400+ line clinical design-token system. Fixed a recurring Leaflet/CARTO map-resizing bug with ResizeObserver and requestAnimationFrame, kept third-party map tiles out of the PWA service worker cache, and hardened Docker Nginx/PHP upload limits for facility CSV imports. 400+ lines of PHPUnit regression tests for layout, viewport, and CSV import.",
+    type: "Private client work · PT Kenteng Songo Advistama",
+    blurb: "I redesigned a clinical portal so patients could reach common tasks on a phone and see related information together on a larger screen.",
+    problem: "The dashboard placed everything in a single stream. Secondary tools competed with the information patients needed first.",
+    role: "Freelance Tech Lead & Full-Stack Software Engineer",
+    solution: "I reorganized the dashboard around patient tasks and created a common visual language for the clinical interface.",
+    features: [
+      "Two dashboard columns group related information on wider screens.",
+      "A bottom navigation bar keeps primary actions within reach on phones.",
+      "A single hub groups secondary tools.",
+    ],
+    implementation: [
+      "Defined reusable clinical design tokens for the Laravel interface.",
+      "Used ResizeObserver and requestAnimationFrame to resize the Leaflet/CARTO map when its container changed.",
+      "Excluded third-party map tiles from the PWA service worker cache.",
+      "Aligned Nginx and PHP upload limits in Docker for facility CSV imports.",
+    ],
+    outcome: "Resolved recurring map sizing and caching issues and improved CSV upload handling. Added PHPUnit regression coverage for layout, viewport changes and CSV imports.",
     stack: [
       "Laravel",
       "PHP",
@@ -177,11 +220,21 @@ export const workProjects: Project[] = [
     filename: "plc-mes.md",
     featured: 2,
     name: "PLC Manufacturing Execution System",
-    blurb:
-      "A manufacturing execution system I built alone for a workshop client. Python reads Siemens S7-200 SMART PLCs over snap7; machine metrics go to TimescaleDB, and config lives in a separate event-sourced PostgreSQL store. Built for 20 to 200 machines and runs as a Docker stack on a Radxa E24C edge box.",
+    type: "Private client work · CV. Mesin Ngebut Canggih",
+    blurb: "I built an edge system that collects machine readings from Siemens PLCs and keeps a separate history of configuration changes.",
+    problem: "The workshop needed time-stamped machine measurements and a way to trace configuration changes. These records serve different purposes and change at different rates.",
+    role: "Sole developer, from PLC communication through edge deployment",
+    solution: "I used Python and Snap7 to read Siemens S7-200 SMART controllers and separated the two storage workloads.",
+    implementation: [
+      "TimescaleDB stores machine metrics as time series.",
+      "A separate PostgreSQL store records configuration changes as events.",
+      "Docker packages the system for a Radxa E24C edge device.",
+    ],
+    outcome: "Delivered an edge system designed for approximately 20–200 machines. This range describes the design target. Actual deployment and benchmark counts are unreported.",
+    diagram: "plc-edge",
     stack: [
       "Python",
-      "snap7",
+      "Snap7",
       "Siemens S7-200 SMART",
       "PostgreSQL",
       "TimescaleDB",

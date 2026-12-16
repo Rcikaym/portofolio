@@ -91,6 +91,8 @@ function corpus(): CorpusRow[] {
         project.name,
         project.blurb,
         project.language,
+        project.type, project.role, project.problem, project.solution, project.outcome,
+        ...(project.features ?? []), ...(project.implementation ?? []), ...(project.challenges ?? []),
         ...project.stack,
         project.note ?? "",
         project.availability ?? "",

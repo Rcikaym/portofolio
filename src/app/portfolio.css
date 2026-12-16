@@ -115,3 +115,45 @@
 .xp-root .doc .log .log-org { color: #484848; }
 .xp-root .doc #credentials { font-size: 14px; font-weight: bold; }
 .xp-root .doc .log .index-link { white-space: normal; }
+
+.project-study { margin-block: 10px 20px; }
+.project-study section { margin-top: 14px; }
+.project-study ul { list-style: square; padding-left: 20px; }
+.project-study li { margin-block: 5px; }
+.project-type { font-weight: 600; }
+.study-image { width: 100%; height: auto; margin-block: 10px; }
+.project-links { gap: 6px 14px; }
+.project-links a { text-decoration: underline; }
+.xp-root .project-links { font: 12px Tahoma, sans-serif; margin: 10px 0 0; }
+.xp-root .project-study h2, .xp-root .doc .project-study h2 {
+  color: var(--xp-navy);
+  font: bold 14px/1.6 Tahoma, sans-serif;
+}
+.xp-ie__doc .project-study { font: 14px/1.5 Tahoma, sans-serif; }
+.xp-root .project-type, .xp-root .doc .project-type {
+  color: #334e76;
+  font: bold 12px/1.5 Tahoma, sans-serif;
+  margin-bottom: 4px;
+}
+.xp-root .xp-ie__doc { margin: 0 auto; width: 100%; max-width: 790px; }
+.xp-root .xp-ie__cards li { background: #f5f9ff; border-color: #a3b9d9; }
+.xp-root .xp-ie__cards p { font-size: 13px; }
+.xp-root .xp-ie__cards .xp-ie__meta { font-size: 12px; }
+.xp-root .xp-ie__cards .xp-ie__title { color: #003c92; font-size: 16px; }
+.xp-root .xp-ie__spec td { overflow-wrap: anywhere; }
+.xp-root .doc .project-summary p { margin: 5px 0; }
+.xp-root .doc .project-summary { margin: 0 0 14px; }
+.plc-diagram {
+  max-width: 32rem;
+  margin: 16px auto;
+  font: 13px/1.45 Tahoma, sans-serif;
+  text-align: center;
+  color: #153660;
+}
+.plc-diagram figcaption { background: #194885; color: white; padding: 5px; }
+.plc-diagram [role="img"] { padding: 12px; background: #f6f8fb; border: 1px solid #aec2df; }
+.plc-node { padding: 6px; border: 1px solid #658abb; background: white; }
+.plc-edge { padding: 8px; border: 1px dashed #456891; background: #dfecff; }
+.plc-edge b { display: block; margin-bottom: 6px; }
+.plc-config { margin-top: 10px; border-top: 1px solid #aec2df; padding: 6px 0; }
+.plc-arrow { padding: 3px 0; }

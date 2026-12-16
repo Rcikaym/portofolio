@@ -20,6 +20,7 @@ import {
   workProjects,
   type Project,
 } from "@/lib/content";
+import { ProjectSummary, Study } from "./project-study";
 import { HelloType } from "@/components/hello-type";
 import { headingAnchor } from "@/lib/ide";
 
@@ -87,6 +88,28 @@ function DirList({
   const kids = childrenOf(path);
   const name = path.split("/").pop() ?? path;
   const folder = skin === "ide";
+  if (path === `${HOME}/work` || path === `${HOME}/projects`) {
+    const entries = name === "work" ? workProjects : projects;
+    const featured = featuredProjects.filter((project) => entries.includes(project));
+    const archive = entries.filter((project) => !project.featured);
+    return (
+      <article className="doc">
+        <h1>{name === "work" ? "Client Projects" : "Public Projects"}</h1>
+        {[featured, archive].map((group, index) => group.length > 0 && (
+          <section key={index}>
+            <h2>{index === 0 ? "Featured projects" : "Project archive"}</h2>
+            {group.map((project) => (
+              <div id={projectPath(project)} key={project.id}>
+                <button className="index-link" onClick={() => onOpen(projectPath(project))}>{project.filename}</button>
+                <h3>{project.name}</h3>
+                <ProjectSummary project={project} open={() => onOpen(projectPath(project))} />
+              </div>
+            ))}
+          </section>
+        ))}
+      </article>
+    );
+  }
   return (
     <article className="doc" id="file">
       <h1>{folder ? name : `${name}/`}</h1>
@@ -426,7 +449,7 @@ function ProjectView({ project }: { project: Project }) {
   return (
     <article className="doc" id={`project-${project.id}`}>
       <h1>{project.name}</h1>
-      <p>{project.blurb}</p>
+      <Study project={project} />
       <dl className="spec" id={`project-${project.id}-stack`}>
         <div>
           <dt>language</dt>

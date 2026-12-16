@@ -19,6 +19,7 @@ import {
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { CvAction } from "../portfolio-actions";
 import { FileTree } from "@/components/file-tree";
+import { ProjectSummary, Study } from "../project-study";
 import { FileView } from "@/components/file-view";
 import {
   HOME,
@@ -28,7 +29,7 @@ import {
   projectPath,
   projectRepoLinks,
   projects,
-  workProjects,
+  featuredProjects,
 } from "@/lib/content";
 import {
   complete,
@@ -1380,7 +1381,7 @@ export function IExploreApp({ onOpenFile }: { onOpenFile: (path: string) => void
         <button type="button" onClick={() => openExternal(profile.linkedin)}>LinkedIn</button>
         <a href={`mailto:${profile.email}`}>Email</a>
       </div>
-      <ScrollArea className="xp-ie__page">
+      <ScrollArea key={page.url} className="xp-ie__page">
         {page.kind === "home" ? (
           <IePortal
             onOpen={(slug, section) =>
@@ -1410,38 +1411,23 @@ function IePortal({
   return (
     <div className="xp-ie__doc">
       <p className="xp-ie__crumb">fadlan.portfolio › projects</p>
-      <h1>NimeList &amp; friends — {projects.length} public repos</h1>
-      <p className="xp-ie__lede">
-        Shipped work by {profile.fullName}, {profile.role.toLowerCase()} in{" "}
-        {profile.location}. Click a title for the full write-up.
-      </p>
-      <ul className="xp-ie__cards">
-        {projects.map((p) => (
-          <li key={p.id}>
-            <button type="button" className="xp-ie__title" onClick={() => onOpen(p.slug, "projects")}>
-              {p.name}
-            </button>
-            <p>{p.blurb}</p>
-            <p className="xp-ie__meta">{p.stack.join(" · ")}</p>
-          </li>
-        ))}
-      </ul>
-      <h2 className="xp-ie__h2">Work — {workProjects.length} client projects</h2>
-      <p className="xp-ie__lede">
-        Client work. These are not public repos.
-      </p>
-      <ul className="xp-ie__cards xp-ie__cards--work">
-        {workProjects.map((p) => (
-          <li key={p.id}>
-            <p className="xp-ie__badge">Client work</p>
-            <button type="button" className="xp-ie__title" onClick={() => onOpen(p.slug, "work")}>
-              {p.name}
-            </button>
-            <p>{p.blurb}</p>
-            <p className="xp-ie__meta">{p.stack.join(" · ")}</p>
-          </li>
-        ))}
-      </ul>
+      <h1>Featured projects</h1>
+      {[featuredProjects, projects.filter((p) => !p.featured)].map((group, i) => (
+        <section key={i}>
+          {i === 1 && <h2 className="xp-ie__h2">Project archive</h2>}
+          <ul className="xp-ie__cards">
+            {group.map((project) => {
+              const open = () => onOpen(project.slug, isWorkProject(project) ? "work" : "projects");
+              return (
+                <li key={project.id}>
+                  <button className="xp-ie__title" onClick={open}>{project.name}</button>
+                  <ProjectSummary project={project} open={open} />
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ))}
     </div>
   );
 }
@@ -1471,7 +1457,7 @@ function IeDetail({
       </p>
       {work ? <p className="xp-ie__workbanner">Client work — not a public repo</p> : null}
       <h1>{project.name}</h1>
-      <p className="xp-ie__lede">{project.blurb}</p>
+      <Study project={project} />
       <table className="xp-ie__spec">
         <tbody>
           <tr>
