@@ -1,0 +1,230 @@
+"""Optional browser checks. Run against npm start with Python Playwright and Chromium."""
+import os
+import shutil
+from pathlib import Path
+from playwright.sync_api import sync_playwright, expect
+
+BASE = os.environ.get("PORTFOLIO_URL", "http://127.0.0.1:4317")
+SIZES = [(320, 568), (375, 812), (390, 844), (751, 854), (768, 1024),
+         (1024, 768), (1440, 900), (1920, 1080), (568, 320), (844, 390), (854, 751)]
+OUTPUT = os.environ.get("SCREENSHOTS")
+errors = []
+
+
+def page(browser, width=1440, height=900, motion="reduce"):
+    p = browser.new_page(viewport={"width": width, "height": height},
+                         has_touch=width < 1024, reduced_motion=motion)
+    p.set_default_timeout(5000)
+    p.on("pageerror", lambda error: errors.append(str(error)))
+    p.on("console", lambda msg: errors.append(msg.text) if msg.type == "error" else None)
+    return p
+
+
+def save(p, name):
+    if OUTPUT:
+        p.screenshot(path=Path(OUTPUT) / f"{name}.png")
+
+
+def visit(p, query=""):
+    p.goto(BASE + "/" + query)
+    p.wait_for_selector(".xp-stage")
+
+
+def bounds(p):
+    p.wait_for_timeout(100)
+    assert p.evaluate("""() => {
+      const taskbar = document.querySelector('.xp-taskbar').getBoundingClientRect()
+      const title = document.querySelector('.is-active .xp-titlebar').getBoundingClientRect()
+      return document.documentElement.scrollWidth <= innerWidth &&
+        title.x >= 0 && title.right <= innerWidth && title.y >= 0 &&
+        title.bottom <= taskbar.y && taskbar.bottom <= innerHeight
+    }"""), p.url
+
+
+def responsive(browser, w, h):
+    p = page(browser, w, h)
+    visit(p)
+    expect(p.locator("#readme")).to_be_visible()
+    bounds(p)
+    save(p, f"home-{w}")
+    p.locator(".xp-start").click()
+    menu = p.locator(".xp-startmenu")
+    expect(menu).to_be_visible()
+    box = menu.bounding_box()
+    assert box["y"] >= 0 and box["x"] + box["width"] <= w
+    save(p, f"start-{w}")
+    editor = menu.get_by_text("workspace", exact=True)
+    editor.tap() if w < 1024 else editor.click()
+    p.wait_for_selector("#ide-editor")
+    for i in range(2):
+        bounds(p)
+        save(p, f"editor{i}-{w}")
+        side = p.locator(".ide-side")
+        if side.count():
+            panel = side.bounding_box()
+            assert panel["x"] + panel["width"] <= p.locator("#ide-editor").bounding_box()["x"]
+        p.locator(".is-active .xp-tbtn").nth(1).click()
+    p.keyboard.press("Control+b")
+    if not side.count():
+        p.keyboard.press("Control+b")
+    side.locator(".ide-tree-name").filter(has_text="skills.txt").click()
+    p.wait_for_selector("#ide-editor #skills")
+    if w < 860:
+        expect(side).to_have_count(0)
+    p.get_by_role("tab", name="README.md").click()
+    p.locator("#ide-editor .career-open").click()
+    bounds(p)
+    save(p, f"career-{w}")
+    p.locator(".career").get_by_text("PLC Manufacturing Execution System", exact=True).click()
+    bounds(p)
+    expect(p.locator(".plc-diagram [role=img]")).to_be_visible()
+    assert "project=plc-mes" in p.url
+    p.go_back()
+    expect(p.locator(".is-active .career")).to_be_visible()
+    p.go_forward()
+    expect(p.locator(".is-active .plc-diagram")).to_be_visible()
+    p.reload()
+    expect(p.locator(".plc-diagram")).to_be_visible()
+    p.close()
+    print("Passed", w, h, flush=True)
+
+
+def exercise(browser):
+    p = page(browser, motion="no-preference")
+    visit(p)
+    expect(p.locator(".xp-boot__skip")).to_be_visible()
+    p.keyboard.press("Escape")
+    expect(p.locator(".xp-boot")).to_have_count(0)
+    p.reload()
+    expect(p.locator(".xp-titlebar")).to_be_visible()
+    expect(p.locator(".xp-boot")).to_have_count(0)
+    p.locator(".xp-start").click()
+    p.keyboard.press("Escape")
+    expect(p.locator(".xp-start")).to_be_focused()
+    active = p.locator(".xp-win.is-active")
+    close = active.locator(".xp-tbtn--close")
+    for selector in [".xp-resize", ".xp-titlebar"]:
+        box = active.bounding_box()
+        target = active.locator(selector).bounding_box()
+        p.mouse.move(target["x"] + target["width"] * .75, target["y"] + target["height"] * .75)
+        p.mouse.down()
+        x, y = (1435, 897) if selector == ".xp-resize" else (1, 1)
+        p.mouse.move(x, y, steps=5)
+        p.mouse.up()
+        bounds(p)
+        assert active.bounding_box() != box
+    active.locator("[aria-label^=Maximize]").click()
+    active.locator("[aria-label^=Restore]").click()
+    active.locator("[aria-label^=Minimize]").click()
+    p.locator(".xp-task").click()
+    active.get_by_text("View Experience", exact=True).click()
+    p.locator("#xp-log-filter").fill("BIOS")
+    expect(p.locator(".xp-logview__count")).to_contain_text("1 of 8")
+    close.click()
+    active.get_by_text("View Projects", exact=True).click()
+    expect(active.locator(".xp-ie__cards li")).to_have_count(8)
+    active.get_by_text("View Case Study").nth(3).click()
+    expect(active.get_by_text("Backend", exact=True)).to_be_visible()
+    p.go_back()
+    expect(active.locator(".xp-ie__cards")).to_have_count(2)
+    p.go_forward()
+    expect(active.locator(".project-study")).to_be_visible()
+    active.get_by_label("Back", exact=True).click()
+    active.get_by_label("Forward", exact=True).click()
+    active.get_by_label("Refresh", exact=True).click()
+    active.get_by_text("Open in WordPad").click()
+    expect(active.locator(".spec a")).to_have_count(3)
+    close.click()
+    active.get_by_label("Home", exact=True).click()
+    close.click()
+    active.get_by_text("Contact Me", exact=True).first.click()
+    p.evaluate("Object.defineProperty(navigator, 'clipboard', {configurable:true, value:undefined})")
+    active.get_by_text("Copy email").click()
+    expect(active.locator("[role=status]")).to_contain_text("blocked")
+    p.evaluate("delete navigator.clipboard")
+    p.context.grant_permissions(["clipboard-read", "clipboard-write"])
+    active.get_by_text("Copy email").click()
+    expect(active.locator("[role=status]")).to_contain_text("copied")
+    assert p.evaluate("navigator.clipboard.readText()") == "fdlnh12@gmail.com"
+    close.click()
+    close.click()
+    p.get_by_label("Open Terminal", exact=True).click()
+    terminal = p.locator("#xp-term-input")
+    terminal.fill("he")
+    terminal.press("Tab")
+    expect(terminal).to_have_value("help ")
+    terminal.press("Enter")
+    terminal.fill("cat work/zavora.md")
+    terminal.press("Enter")
+    expect(active.locator("#project-zavora")).to_be_visible()
+    close.click()
+    terminal.press("ArrowUp")
+    expect(terminal).to_have_value("cat work/zavora.md")
+    active.locator("[aria-label^=Minimize]").click()
+    p.locator(".xp-task").click()
+    expect(terminal).to_have_value("cat work/zavora.md")
+    close.click()
+    p.get_by_label("Open My Computer").click()
+    active.locator(".ide-tree-name").filter(has_text="experience.log").click()
+    expect(active.locator("#experience")).to_be_visible()
+    close.click()
+    close.click()
+    p.get_by_label("Open Camera", exact=True).click()
+    active.get_by_text("Turn on camera").click()
+    expect(active.get_by_text("Capture", exact=True)).to_be_enabled()
+    p.wait_for_function("document.querySelector('video').videoWidth > 0")
+    active.get_by_text("Capture", exact=True).click()
+    expect(active.locator(".xp-cam__shot")).to_have_count(1)
+    active.get_by_text("Paint mode").click()
+    expect(active.locator(".xp-paint")).to_be_visible()
+    close.click()
+    visit(p, "?view=about")
+    expect(active.locator("#about h1")).to_have_text("Fadlan Hamsyari Priyanto")
+    visit(p, "?view=skills")
+    active.locator("summary").first.click()
+    active.locator(".project-shortcut").filter(has_text="NimeList").first.click()
+    expect(active.locator("#project-nimelist")).to_be_visible()
+    visit(p, "?app=editor&file=experience.log")
+    expect(active.locator("#experience")).to_be_visible()
+    active.get_by_role("button", name="Help", exact=True).click()
+    active.get_by_role("menuitem", name="Keyboard").click()
+    expect(p.get_by_role("dialog")).to_be_visible()
+    p.keyboard.press("Escape")
+    p.keyboard.press("Control+k")
+    p.locator("#ide-go").fill("nimelist")
+    p.keyboard.press("Enter")
+    expect(active.locator("#project-nimelist")).to_be_visible()
+    p.go_back()
+    expect(active.locator("#experience")).to_be_visible()
+    visit(p, "?project=does-not-exist")
+    expect(active.locator("#readme")).to_be_visible()
+    visit(p, "?view=recruiter")
+    expect(p.locator(".xp-boot")).to_have_count(0)
+    if OUTPUT:
+        p.pdf(path=Path(OUTPUT) / "print-check.pdf", format="A4")
+    active.get_by_text("Back to desktop").click()
+    expect(active).to_have_count(0)
+    p.get_by_label("Open Career Overview").click()
+    expect(active.locator(".career")).to_be_visible()
+    visit(p, "?theme=ide")
+    expect(p.locator(".ide")).to_be_visible()
+    visit(p)
+    expect(p.locator(".ide")).to_be_visible()
+    p.goto(BASE + "/?classic=1&theme=unix")
+    expect(p.locator(".shell")).to_be_attached()
+    p.close()
+    print("Desktop interactions passed", flush=True)
+
+
+with sync_playwright() as pw:
+    browser = pw.chromium.launch(executable_path=shutil.which("chromium"),
+                                 args=["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"])
+    try:
+        exercise(browser)
+        for size in SIZES:
+            responsive(browser, *size)
+    finally:
+        if errors:
+            print(errors[:5])
+        browser.close()
+    assert not errors, errors
