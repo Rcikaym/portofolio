@@ -17,6 +17,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { CvAction } from "../portfolio-actions";
 import { FileTree } from "@/components/file-tree";
 import { FileView } from "@/components/file-view";
 import {
@@ -219,6 +220,7 @@ export function ContactApp() {
           </div>
         </dl>
         <div className="xp-shellview__actions">
+          <CvAction />
           <button
             type="button"
             className="cmd"

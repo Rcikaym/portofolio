@@ -6,6 +6,7 @@ import "./globals.css";
 import "./welcome.css";
 import "./ide.css";
 import "./xp.css";
+import "./portfolio.css";
 
 const jetbrains = JetBrains_Mono({
   subsets: ["latin"],

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { DesktopLaunch } from "../portfolio-actions";
 import { WindowFrame } from "./window-frame";
 import { Taskbar } from "./taskbar";
 import {
@@ -55,6 +56,7 @@ function makeWindow(app: XpAppId, path: string | undefined, z: number, n: number
       return { ...base, title: "My Computer — fadlan", path: path ?? HOME };
     case "notepad": {
       const target = path ?? defaultOpen();
+      if (target === defaultOpen()) return { ...base, title: docTitleForPath(target), path: target, w: 708, h: 632, x: Math.max(128, (window.innerWidth - 708) / 2), y: Math.max(16, (window.innerHeight - 670) / 2) };
       return {
         ...base,
         title: docTitleForPath(target),
@@ -207,6 +209,7 @@ export function XpDesktop({ initial = "welcome" }: { initial?: XpInitial }) {
   }, [activeId, booted]);
 
   return (
+    <DesktopLaunch value={launch}>
     <div className="xp-root" data-testid="xp-desktop">
       <div className="xp-wallpaper" aria-hidden="true" />
       <a className="skip" href="#xp-tasks" style={{ zIndex: 9999 }}>
@@ -394,5 +397,6 @@ export function XpDesktop({ initial = "welcome" }: { initial?: XpInitial }) {
         </div>
       ) : null}
     </div>
+    </DesktopLaunch>
   );
 }

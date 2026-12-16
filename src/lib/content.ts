@@ -5,7 +5,10 @@ export const profile = {
   user: "fadlan",
   host: "rcikaym",
   home: "~/fadlan",
-  role: "Junior software engineer",
+  role: "Software Engineer",
+  headline: "Software Engineer | Full-Stack Development & Industrial Automation",
+  summary: "I build web applications, backend systems, and industrial automation software. My work ranges from a patient portal for healthcare to a manufacturing execution system that reads data from Siemens PLCs.",
+  availability: "Open to full-time and freelance opportunities",
   location: "Bekasi, Indonesia",
   email: "fdlnh12@gmail.com",
   github: "https://github.com/Rcikaym",
@@ -28,6 +31,7 @@ export type Project = {
   filename: string;
   name: string;
   blurb: string;
+  featured?: number;
   stack: string[];
   /** Primary public repo. Omitted for private client work. */
   repo?: string;
@@ -46,6 +50,7 @@ export const projects: Project[] = [
     id: "nimelist",
     slug: "nimelist",
     filename: "nimelist.md",
+    featured: 3,
     name: "NimeList",
     blurb:
       "Anime, series, and movie catalog. JWT auth, sessions, payment gateway, and 15+ REST endpoints. Next.js frontend; NestJS API on PostgreSQL.",
@@ -111,7 +116,8 @@ export const projects: Project[] = [
     id: "jira",
     slug: "jira-wanna-be",
     filename: "jira-wanna-be.md",
-    name: "jira-wanna-be",
+    featured: 4,
+    name: "Project & Task Management System",
     blurb:
       "Project and task board for a multi-discipline team. Kanban with dependency locks, role-aware actions, optimistic locking, and an audit trail. Next.js frontend; Hono API on PostgreSQL.",
     stack: [
@@ -146,7 +152,8 @@ export const workProjects: Project[] = [
     id: "zavora",
     slug: "zavora",
     filename: "zavora.md",
-    name: "zavora.life, PT Kenteng Songo Advistama",
+    featured: 1,
+    name: "Zavora — Clinical Patient Portal",
     blurb:
       "Laravel clinical patient portal. Redesigned the patient dashboard information architecture: a two-column view in place of the single-stream layout, a mobile-first bottom tab bar, and a consolidated secondary-tools hub, with a 1,400+ line clinical design-token system. Fixed a recurring Leaflet/CARTO map-resizing bug with ResizeObserver and requestAnimationFrame, kept third-party map tiles out of the PWA service worker cache, and hardened Docker Nginx/PHP upload limits for facility CSV imports. 400+ lines of PHPUnit regression tests for layout, viewport, and CSV import.",
     stack: [
@@ -167,7 +174,8 @@ export const workProjects: Project[] = [
     id: "plc-mes",
     slug: "plc-mes",
     filename: "plc-mes.md",
-    name: "PLC MES, CV. Mesin Ngebut Canggih",
+    featured: 2,
+    name: "PLC Manufacturing Execution System",
     blurb:
       "A manufacturing execution system I built alone for a workshop client. Python reads Siemens S7-200 SMART PLCs over snap7; machine metrics go to TimescaleDB, and config lives in a separate event-sourced PostgreSQL store. Built for 20 to 200 machines and runs as a Docker stack on a Radxa E24C edge box.",
     stack: [
@@ -183,6 +191,10 @@ export const workProjects: Project[] = [
     availability: "Private client work. No public repo.",
   },
 ];
+
+export const featuredProjects = [...workProjects, ...projects]
+  .filter((project) => project.featured)
+  .sort((a, b) => a.featured! - b.featured!);
 
 export const skills = [
   "TypeScript",

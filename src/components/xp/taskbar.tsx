@@ -1,5 +1,6 @@
 "use client";
 
+import { CvAction } from "../portfolio-actions";
 import { useEffect, useState } from "react";
 import type { XpAppId, XpWindow } from "./xp-types";
 import { windowIconKey } from "./app-defs";
@@ -94,6 +95,7 @@ export function Taskbar({
               ))}
             </ul>
             <ul className="xp-startmenu__list xp-startmenu__list--places" aria-label="Places">
+              <li><CvAction /></li>
               {START_PLACES.map((p) => (
                 <li key={p.label}>
                   <button

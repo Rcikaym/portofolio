@@ -42,7 +42,7 @@ assert.ok(scmPublished().every((row) => row.url.startsWith("https://github.com/"
 
 assert.deepEqual(
   outlineFor(`${HOME}/README.md`).map((row) => row.label),
-  ["Hello", "P.S."],
+  ["Introduction", "Quick navigation"],
 );
 assert.equal(headingAnchor("job", "Software engineer"), "job-software-engineer");
 assert.ok(outlineFor(`${HOME}/experience.log`).some((row) => row.id === "job-software-engineer"));

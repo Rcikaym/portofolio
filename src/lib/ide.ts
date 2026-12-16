@@ -181,8 +181,8 @@ export function outlineFor(path: string): OutlineRow[] {
   const name = p.split("/").pop() ?? "";
   if (name === "README.md") {
     return [
-      { id: "readme", label: "Hello" },
-      { id: "readme-index", label: "P.S." },
+      { id: "readme", label: "Introduction" },
+      { id: "readme-index", label: "Quick navigation" },
     ];
   }
   if (name === "about.md") {

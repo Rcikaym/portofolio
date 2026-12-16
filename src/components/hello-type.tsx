@@ -62,7 +62,7 @@ export function HelloType() {
   const busy = !isFullWord(state);
 
   return (
-    <h1>
+    <div className="greeting">
       <span className="sr-only">Hello. I&apos;m Fadlan.</span>
       <span className="hello" aria-hidden="true">
         <span className="hello__sizer">Hello. I&apos;m {longestRole()}▮</span>
@@ -70,6 +70,6 @@ export function HelloType() {
           Hello. I&apos;m {typedText(state)}{"\u2060"}<span className={busy ? "caret is-busy" : "caret"}>▮</span>
         </span>
       </span>
-    </h1>
+    </div>
   );
 }

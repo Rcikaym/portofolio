@@ -1,6 +1,11 @@
+import { useContext } from "react";
+import { CvAction, DesktopLaunch, PortfolioAssets } from "./portfolio-actions";
+import { xpIcon } from "./xp/xp-icons";
 import Image from "next/image";
 import { Button } from "@/components/ui/button";
 import {
+  HOME,
+  featuredProjects,
   about,
   childrenOf,
   credentials,
@@ -110,77 +115,64 @@ function Readme({
   onOpen: (path: string) => void;
   skin: FileSkin;
 }) {
+  const launch = useContext(DesktopLaunch);
+  const { photo } = useContext(PortfolioAssets);
   const tree = [
-    { file: "about.md", open: "about.md", gloss: "who this is" },
-    { file: "experience.log", open: "experience.log", gloss: "jobs, school, certs" },
-    {
-      file: skin === "ide" ? "projects" : "projects/",
-      open: "projects",
-      gloss: `${projects.length} public repos`,
-    },
-    {
-      file: skin === "ide" ? "work" : "work/",
-      open: "work",
-      gloss: `${workProjects.length} client projects, not public`,
-    },
-    { file: "skills.txt", open: "skills.txt", gloss: "languages and tools from work" },
-    { file: "contact.sh", open: "contact.sh", gloss: "mail, GitHub, LinkedIn" },
-  ] as const;
+    ["about.md", "About Me"], ["skills.txt", "Technical Skills"],
+    ["projects", "Public Projects"], ["work", "Client Projects"],
+    ["experience.log", "Work Experience"], ["contact.sh", "Contact Me"],
+  ];
 
   return (
-    <article className="doc letter" id="readme">
-      <p className="letter-when">
-        {profile.location} · 2026
-      </p>
-      <HelloType />
-      <p>
-        Open any file on the desktop to read about me and my work. The Terminal
-        shows the same files if you prefer commands.
-      </p>
-      <p>
-        Junior software engineer in Bekasi. Web most days — TypeScript, Next.js,
-        NestJS, PostgreSQL. Workshop days, Python, PowerShell, and Siemens PLCs.
-        SMKN 1 Kota Bekasi, 2025. Current work: freelance tech lead at PT Kenteng
-        Songo Advistama, on the Laravel portal zavora.life. Before that: a
-        manufacturing execution system at CV. Mesin Ngebut Canggih, diagnostics
-        at Kemendikdasmen, and NimeList at PT Bangun Kreatif Abadi.
-      </p>
-      <p>
-        Open to full-time or freelance in web, backend, or automation.
-      </p>
-      <p className="letter-rule" aria-hidden="true">
-        * * *
-      </p>
-      <p className="letter-ps" id="readme-index">
-        P.S. The longer cut lives in the tree.
-      </p>
-      <ul className="index letter-index">
-        {tree.map((row) => (
-          <li key={row.open}>
-            <button
-              type="button"
-              className="index-link"
-              onClick={() => onOpen(row.open)}
-            >
-              {row.file}
-            </button>
-            <span className="dim">{row.gloss}</span>
-          </li>
-        ))}
-      </ul>
-      <footer className="letter-sign">
-        <Image
-          src={profile.avatar}
-          alt=""
-          width={40}
-          height={40}
-          className="avatar"
-        />
-        <div className="letter-sign-meta">
-          <p>{profile.fullName}</p>
-          <p className="dim">{profile.role}</p>
+    <article className="doc introduction" id="readme">
+      <header className="identity">
+        <div>
+          <HelloType />
+          <h1>{profile.fullName}</h1>
+          <strong>{profile.headline}</strong>
         </div>
-      </footer>
+        {(photo || launch) && (
+          <Image src={photo ? "/profile.jpg" : xpIcon("user")} unoptimized
+            alt="" width={56} height={56} />
+        )}
+      </header>
+      <p>{profile.summary}</p>
+      <p className="availability"><strong>{profile.location}</strong> · {profile.availability}</p>
+      <div className="portfolio-actions">
+        <CvAction />
+        <button className="portfolio-button" onClick={() => launch ? launch("iexplore") : onOpen(`${HOME}/projects`)}>View Projects</button>
+        <button className="portfolio-button" onClick={() => onOpen(`${HOME}/experience.log`)}>View Experience</button>
+        <button className="portfolio-button" onClick={() => onOpen(`${HOME}/contact.sh`)}>Contact Me</button>
+      </div>
+      <div className="readme-panels">
+        <section>
+          <h2>Selected achievements</h2>
+          <ul>
+            <li><b>{experience.length} roles</b> in software and IT support</li>
+            <li><b>~80% less time</b> on manual hardware inspection at Kemendikdasmen</li>
+            <li><b>855/990</b> TOEIC Listening &amp; Reading</li>
+            <li><b>1st place</b> in Bekasi City’s LKS Web Technology competition</li>
+            <li><b>BNSP</b> Junior Coder certification</li>
+          </ul>
+        </section>
+        <section>
+          <h2>Featured projects</h2>
+          {featuredProjects.map((project) => (
+            <button className="project-shortcut" key={project.id} onClick={() => onOpen(projectPath(project))}>
+              {launch && <Image src={xpIcon("folderClosed")} unoptimized alt="" width={22} height={22} />}
+              {project.name}
+            </button>
+          ))}
+        </section>
+      </div>
+      <nav id="readme-index" aria-label="Portfolio files">
+        <h2>Quick navigation</h2>
+        {tree.map(([file, label]) => (
+          <button className="index-link" key={file} title={file} onClick={() => onOpen(`${HOME}/${file}`)}>
+            {launch ? label : skin === "unix" && !file.includes(".") ? file + "/" : file}
+          </button>
+        ))}
+      </nav>
     </article>
   );
 }
