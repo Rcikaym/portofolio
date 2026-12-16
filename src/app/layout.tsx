@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { JetBrains_Mono, Space_Grotesk } from "next/font/google";
 import Script from "next/script";
 import { THEME_BOOT_SCRIPT } from "@/lib/session";
@@ -31,6 +31,8 @@ const shareImage = {
   alt: "Fadlan Hamsyari, software engineer in Bekasi, on a Windows XP desktop",
   type: "image/png",
 };
+
+export const viewport: Viewport = { viewportFit: "cover", interactiveWidget: "resizes-content" };
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://porto-fadlan.vercel.app"),

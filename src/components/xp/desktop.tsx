@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { WindowFrame } from "./window-frame";
 import { Taskbar } from "./taskbar";
 import {
@@ -29,7 +29,7 @@ export type XpInitial = "welcome" | "terminal" | "editor";
 const BOOT_KEY = "rcikaym-xp-boot";
 
 function cascade(n: number) {
-  return { x: 60 + n * 32, y: 24 + n * 28, w: 640, h: 440 };
+  return { x: 130 + n * 30, y: 32 + n * 26, w: 720, h: 540 };
 }
 
 function makeWindow(app: XpAppId, path: string | undefined, z: number, n: number, small: boolean): XpWindow {
@@ -40,8 +40,8 @@ function makeWindow(app: XpAppId, path: string | undefined, z: number, n: number
     title: "Window",
     x: c.x,
     y: c.y,
-    w: small ? 0 : c.w,
-    h: small ? 0 : c.h,
+    w: c.w,
+    h: c.h,
     z,
     minimized: false,
     maximized: small,
@@ -59,8 +59,8 @@ function makeWindow(app: XpAppId, path: string | undefined, z: number, n: number
         ...base,
         title: docTitleForPath(target),
         path: target,
-        w: small ? 0 : 520,
-        h: small ? 0 : 420,
+        w: 520,
+        h: 420,
       };
     }
     case "iexplore":
@@ -69,8 +69,8 @@ function makeWindow(app: XpAppId, path: string | undefined, z: number, n: number
       return {
         ...base,
         title: "Camera",
-        w: small ? 0 : 560,
-        h: small ? 0 : 480,
+        w: 560,
+        h: 480,
       };
   }
 }
@@ -94,7 +94,7 @@ export function XpDesktop({ initial = "welcome" }: { initial?: XpInitial }) {
       return z;
     };
     const narrow =
-      typeof window !== "undefined" ? window.innerWidth < 640 : false;
+      typeof window !== "undefined" ? window.innerWidth < 800 || window.innerHeight < 540 : false;
     if (initial === "terminal") {
       return [
         makeWindow("terminal", undefined, n(), 0, narrow),
@@ -106,9 +106,8 @@ export function XpDesktop({ initial = "welcome" }: { initial?: XpInitial }) {
     }
     return [makeWindow("notepad", defaultOpen(), n(), 0, narrow)];
   });
-  const [activeId, setActiveId] = useState<string | null>(
-    () => windows[windows.length - 1]?.id ?? null,
-  );
+  const activeId = windows.reduce<XpWindow | undefined>((top, w) =>
+    !w.minimized && (!top || w.z > top.z) ? w : top, undefined)?.id ?? null;
   const [startOpen, setStartOpen] = useState(false);
   const [booted, setBooted] = useState(() => {
     try {
@@ -120,56 +119,30 @@ export function XpDesktop({ initial = "welcome" }: { initial?: XpInitial }) {
       return false;
     }
   });
-  const [stage, setStage] = useState({ w: 1024, h: 768 });
-  const zRef = useRef(10);
+  const [stage, setStage] = useState(() => ({ w: window.innerWidth, h: window.innerHeight - 38 }));
   const stageRef = useRef<HTMLDivElement>(null);
-  const small = stage.w < 640;
-
-  const nextZ = useCallback(() => {
-    zRef.current += 1;
-    return zRef.current;
-  }, []);
+  const zRef = useRef(12);
+  const small = stage.w < 800 || stage.h < 500;
 
   const launch = useCallback(
     (app: XpAppId, path?: string) => {
+      const win = makeWindow(app, path, ++zRef.current, windows.length, small);
       setWindows((prev) => {
-        // reuse existing notepad/explorer for same path
-        if ((app === "notepad" || app === "explorer") && path) {
-          const found = prev.find((w) => w.app === app && w.path === path);
-          if (found) {
-            setActiveId(found.id);
-            return prev.map((w) =>
-              w.id === found.id ? { ...w, minimized: false, z: nextZ() } : w,
-            );
-          }
-        } else {
-          const found = prev.find((w) => w.app === app && !w.path);
-          if (found && (app === "terminal" || app === "editor" || app === "iexplore" || app === "camera")) {
-            setActiveId(found.id);
-            return prev.map((w) =>
-              w.id === found.id ? { ...w, minimized: false, z: nextZ() } : w,
-            );
-          }
-        }
-        const win = makeWindow(app, path, nextZ(), prev.length, small || window.innerWidth < 640);
-        setActiveId(win.id);
-        return [...prev, win];
+        const found = prev.find((w) => w.app === app && w.path === win.path);
+        if (!found) return [...prev, win];
+        return prev.map((w) => w === found ? { ...w, minimized: false, z: win.z } : w);
       });
     },
-    [nextZ, small],
+    [windows.length, small],
   );
 
-  // stage size for maximize bounds + small-screen detection
   useEffect(() => {
-    const measure = () => {
-      const el = stageRef.current;
-      if (!el) return;
-      const r = el.getBoundingClientRect();
-      setStage({ w: r.width, h: r.height });
-    };
-    measure();
-    window.addEventListener("resize", measure);
-    return () => window.removeEventListener("resize", measure);
+    const observer = new ResizeObserver(([entry]) => {
+      const { width: w, height: h } = entry.contentRect;
+      if (w && h) setStage({ w, h });
+    });
+    observer.observe(stageRef.current!);
+    return () => observer.disconnect();
   }, []);
 
   // boot overlay (XP loader, skippable, reduced-motion aware)
@@ -190,26 +163,9 @@ export function XpDesktop({ initial = "welcome" }: { initial?: XpInitial }) {
     return () => window.clearTimeout(t);
   }, [booted]);
 
-  const focus = useCallback(
-    (id: string) => {
-      setActiveId(id);
-      setWindows((prev) =>
-        prev.map((w) => (w.id === id ? { ...w, minimized: false, z: nextZ() } : w)),
-      );
-    },
-    [nextZ],
-  );
-  const move = useCallback((id: string, x: number, y: number) => {
-    setWindows((prev) => prev.map((w) => (w.id === id ? { ...w, x, y } : w)));
-  }, []);
-  const keyboardMove = useCallback((id: string, dx: number, dy: number) => {
-    setWindows((prev) =>
-      prev.map((w) =>
-        w.id === id
-          ? { ...w, maximized: false, x: Math.max(0, w.x + dx), y: Math.max(0, w.y + dy) }
-          : w,
-      ),
-    );
+  const focus = useCallback((id: string) => {
+    const z = ++zRef.current;
+    setWindows((prev) => prev.map((w) => w.id === id ? { ...w, minimized: false, z } : w));
   }, []);
   const toggleMax = useCallback((id: string) => {
     setWindows((prev) =>
@@ -220,15 +176,7 @@ export function XpDesktop({ initial = "welcome" }: { initial?: XpInitial }) {
     setWindows((prev) => prev.map((w) => (w.id === id ? { ...w, minimized: true } : w)));
   }, []);
   const close = useCallback((id: string) => {
-    setWindows((prev) => {
-      const next = prev.filter((w) => w.id !== id);
-      setActiveId((cur) => {
-        if (cur !== id) return cur;
-        const top = [...next].sort((a, b) => b.z - a.z)[0];
-        return top ? top.id : null;
-      });
-      return next;
-    });
+    setWindows((prev) => prev.filter((w) => w.id !== id));
   }, []);
 
   const openFile = useCallback(
@@ -246,7 +194,6 @@ export function XpDesktop({ initial = "welcome" }: { initial?: XpInitial }) {
   const powerOff = useCallback(() => {
     setStartOpen(false);
     setWindows([]);
-    setActiveId(null);
     try {
       sessionStorage.removeItem(BOOT_KEY);
     } catch {
@@ -255,7 +202,9 @@ export function XpDesktop({ initial = "welcome" }: { initial?: XpInitial }) {
     setBooted(false);
   }, []);
 
-  const ordered = useMemo(() => [...windows].sort((a, b) => a.z - b.z), [windows]);
+  useEffect(() => {
+    if (!activeId && booted) document.querySelector<HTMLButtonElement>(".xp-start")?.focus();
+  }, [activeId, booted]);
 
   return (
     <div className="xp-root" data-testid="xp-desktop">
@@ -271,7 +220,6 @@ export function XpDesktop({ initial = "welcome" }: { initial?: XpInitial }) {
               key={`${icon.app}-${icon.label}`}
               type="button"
               className="xp-icon"
-              onDoubleClick={() => launch(icon.app, icon.path)}
               onClick={() => launch(icon.app, icon.path)}
               aria-label={`Open ${icon.label}`}
             >
@@ -283,18 +231,16 @@ export function XpDesktop({ initial = "welcome" }: { initial?: XpInitial }) {
           ))}
         </div>
 
-        {ordered.map((w) => {
+        {windows.map((w) => {
           const docKind = w.app === "notepad" ? docKindForPath(w.path ?? "") : null;
           return (
           <WindowFrame
             key={w.id}
-            win={w.maximized || small ? { ...w, maximized: true } : w}
+            win={w}
             active={w.id === activeId}
             maxBounds={stage}
             iconUrl={xpIcon(windowIconKey(w))}
             onFocus={focus}
-            onMove={move}
-            onKeyboardMove={keyboardMove}
             onToggleMax={toggleMax}
             onMinimize={minimize}
             onClose={close}
