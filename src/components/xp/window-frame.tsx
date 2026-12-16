@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useEffect, useState, useRef, type PointerEvent as RPE, type ReactNode } from "react";
 import type { XpWindow } from "./xp-types";
 
@@ -111,7 +112,7 @@ export function WindowFrame({
         onDoubleClick={(e) => { if (!(e.target as HTMLElement).closest("button")) onToggleMax(win.id); }}
       >
         {iconUrl ? (
-          <img
+          <Image unoptimized
             src={iconUrl}
             alt=""
             width={16}

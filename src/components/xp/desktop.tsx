@@ -1,12 +1,13 @@
 "use client";
 
+import dynamic from "next/dynamic";
+import Image from "next/image";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { DesktopLaunch } from "../portfolio-actions";
 import { CareerOverview } from "./career";
 import { WindowFrame } from "./window-frame";
 import { Taskbar } from "./taskbar";
 import {
-  CameraApp,
   ContactApp,
   ExplorerApp,
   IExploreApp,
@@ -26,6 +27,10 @@ import {
   windowIconKey,
 } from "./app-defs";
 import { xpIcon, type XpIconKey } from "./xp-icons";
+
+const CameraApp = dynamic(() => import("./camera").then((module) => module.CameraApp), {
+  loading: () => <p role="status">Opening Camera…</p>,
+});
 
 export type XpInitial = "welcome" | "terminal" | "editor";
 
@@ -285,7 +290,7 @@ export function XpDesktop({ initial = "welcome" }: { initial?: XpInitial }) {
               title={icon.path ? displayNameForPath(icon.path) : icon.label}
             >
               <span className="xp-icon__glyph" aria-hidden="true">
-                <img src={xpIcon(icon.icon)} alt="" width={32} height={32} draggable={false} />
+                <Image unoptimized src={xpIcon(icon.icon)} alt="" width={32} height={32} draggable={false} />
               </span>
               {icon.label}
             </button>

@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { CvAction } from "../portfolio-actions";
 import { useEffect, useRef, useState } from "react";
 import type { XpAppId, XpWindow } from "./xp-types";
@@ -89,7 +90,7 @@ export function Taskbar({
       {startOpen ? (
         <nav ref={menu} id="xp-startmenu" className="xp-startmenu" aria-label="Start menu">
           <div className="xp-startmenu__head">
-            <img src={xpIcon("user")} alt="" width={40} height={40} draggable={false} />
+            <Image unoptimized src={xpIcon("user")} alt="" width={40} height={40} draggable={false} />
             fadlan
           </div>
           <div className="xp-startmenu__body">
@@ -103,7 +104,7 @@ export function Taskbar({
                       onCloseStart();
                     }}
                   >
-                    <img src={xpIcon(a.icon)} alt="" width={28} height={28} draggable={false} />
+                    <Image unoptimized src={xpIcon(a.icon)} alt="" width={28} height={28} draggable={false} />
                     <span>
                       {a.title}
                       <span className="xp-startmenu__sub">{a.sub}</span>
@@ -123,7 +124,7 @@ export function Taskbar({
                       onCloseStart();
                     }}
                   >
-                    <img src={xpIcon(p.icon)} alt="" width={24} height={24} draggable={false} />
+                    <Image unoptimized src={xpIcon(p.icon)} alt="" width={24} height={24} draggable={false} />
                     {p.label}
                   </button>
                 </li>
@@ -151,7 +152,7 @@ export function Taskbar({
           aria-controls={startOpen ? "xp-startmenu" : undefined}
           onClick={onToggleStart}
         >
-          <img src={xpIcon("user")} alt="" width={20} height={20} draggable={false} /> start
+          <Image unoptimized src={xpIcon("user")} alt="" width={20} height={20} draggable={false} /> start
         </button>
         <div className="xp-tasks" role="toolbar" aria-label="Open windows">
           {windows.map((w) => (
@@ -162,7 +163,7 @@ export function Taskbar({
               aria-pressed={w.id === activeId && !w.minimized}
               onClick={() => onFocus(w.id)}
             >
-              <img src={xpIcon(windowIconKey(w))} alt="" width={16} height={16} draggable={false} />
+              <Image unoptimized src={xpIcon(windowIconKey(w))} alt="" width={16} height={16} draggable={false} />
               {w.title}
             </button>
           ))}

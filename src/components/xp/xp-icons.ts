@@ -1,6 +1,6 @@
 /* Central map of High-Res XP .ico assets in public/xp-icons/.
  * Filenames contain spaces/parens — always go through xpIcon() so the URL
- * is encoded. Plain <img> is used (Next <Image> can't optimize .ico). */
+ * is encoded. Use unoptimized for multi-resolution .ico files. */
 
 export const XP_ICON_FILES = {
   myComputer: "My Computer.ico",

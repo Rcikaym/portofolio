@@ -198,11 +198,14 @@ function Readme({
 }
 
 function About() {
+  const { photo } = useContext(PortfolioAssets);
+  const desktop = useContext(DesktopLaunch);
   return (
     <article className="doc" id="about">
       <header className="doc-head">
         <Image
-          src={profile.avatar}
+          src={photo ? "/profile.jpg" : desktop ? xpIcon("user") : profile.avatar}
+          unoptimized={!!desktop}
           alt=""
           width={72}
           height={72}
