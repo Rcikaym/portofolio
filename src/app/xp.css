@@ -2124,8 +2124,13 @@ img[src*="terminal.png"] {
  * five-icon bottom bar earns no space in a small window. Panel switching
  * stays available via View menu and ⌘K; show/hide via the panel « button,
  * View menu, and ⌘B. */
-@container xpwin (max-width: 53.74rem) {
-  .xp-win-body .ide {
+@container xpwin (width < 53.75rem) {
+  .xp-win-body .ide-title__session { display: none; }
+  .xp-win-body .ide-title { padding-inline: 3px; gap: 2px; z-index: 41; }
+  .xp-win-body .ide-menu__btn { padding-inline: 5px; min-width: 30px; }
+  .xp-win-body .ide,
+  .xp-win-body .ide.ide--side-off {
+    --drawer: 1;
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr) auto;
     grid-template-areas:
@@ -2153,10 +2158,12 @@ img[src*="terminal.png"] {
     border-right: 1px solid var(--xp-border-dark);
     box-shadow: 2px 0 8px rgba(0, 0, 0, 0.3);
   }
-  .xp-win-body .ide-scrim {
+  .xp-win-body .ide:not(.ide--side-off) .ide-side { inset: auto; }
+  .xp-win-body .ide:not(.ide--side-off) .ide-scrim {
+    inset: auto;
     grid-area: stage;
     position: relative;
-    display: block;
+    display: block !important;
     width: auto;
     height: auto;
     z-index: 39;
