@@ -1,4 +1,5 @@
 export type XpAppId =
+  | "career"
   | "terminal"
   | "editor"
   | "explorer"

@@ -158,6 +158,7 @@ function Readme({
       <p>{profile.summary}</p>
       <p className="availability"><strong>{profile.location}</strong> · {profile.availability}</p>
       <div className="portfolio-actions">
+        {launch && <button className="portfolio-button career-open" onClick={() => launch("career")}>Career Overview</button>}
         <CvAction />
         <button className="portfolio-button" onClick={() => launch ? launch("iexplore") : onOpen(`${HOME}/projects`)}>View Projects</button>
         <button className="portfolio-button" onClick={() => onOpen(`${HOME}/experience.log`)}>View Experience</button>

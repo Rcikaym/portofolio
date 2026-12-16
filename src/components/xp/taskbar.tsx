@@ -20,12 +20,14 @@ type Props = {
 
 /* Left column: pinned programs (white). Right column: places (blue). */
 const START_PROGRAMS: { app: XpAppId; title: string; sub: string; icon: XpIconKey; path?: string }[] = [
-  { app: "iexplore", title: "Internet", sub: "Internet Explorer", icon: "iexplore" },
-  { app: "notepad", title: "E-mail", sub: "contact.bat", icon: "contact", path: "~/fadlan/contact.sh" },
+  { app: "career", title: "Career Overview", sub: "Experience and skills", icon: "about" },
+  { app: "iexplore", title: "Projects", sub: "Internet Explorer", icon: "iexplore" },
+  { app: "notepad", title: "Contact Me", sub: "contact.bat", icon: "contact", path: "~/fadlan/contact.sh" },
   { app: "terminal", title: "Terminal", sub: "Unix shell", icon: "terminal" },
   { app: "editor", title: "Editor", sub: "workspace", icon: "editor" },
-  { app: "notepad", title: "Notepad", sub: "about.rtf", icon: "document", path: "~/fadlan/about.md" },
-  { app: "notepad", title: "experience.log", sub: "jobs & certs", icon: "log", path: "~/fadlan/experience.log" },
+  { app: "notepad", title: "About Me", sub: "about.rtf", icon: "document", path: "~/fadlan/about.md" },
+  { app: "notepad", title: "Work Experience", sub: "experience.log", icon: "log", path: "~/fadlan/experience.log" },
+  { app: "notepad", title: "Technical Skills", sub: "skills.txt", icon: "document", path: "~/fadlan/skills.txt" },
   { app: "camera", title: "Camera", sub: "webcam snapshots", icon: "camera" },
 ];
 

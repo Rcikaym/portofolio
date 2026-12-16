@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { DesktopLaunch } from "../portfolio-actions";
+import { CareerOverview } from "./career";
 import { WindowFrame } from "./window-frame";
 import { Taskbar } from "./taskbar";
 import {
@@ -48,6 +49,9 @@ function makeWindow(app: XpAppId, path: string | undefined, z: number, n: number
     maximized: small,
   };
   switch (app) {
+    case "career":
+      return { ...base, title: "Career Overview", w: 780, h: 720,
+        x: Math.max(128, (window.innerWidth - 780) / 2), y: 24 };
     case "terminal":
       return { ...base, title: "Terminal — fadlan@rcikaym" };
     case "editor":
@@ -66,7 +70,7 @@ function makeWindow(app: XpAppId, path: string | undefined, z: number, n: number
       };
     }
     case "iexplore":
-      return { ...base, title: "Internet Explorer — projects" };
+      return { ...base, title: "Internet Explorer — Projects" };
     case "camera":
       return {
         ...base,
@@ -79,13 +83,15 @@ function makeWindow(app: XpAppId, path: string | undefined, z: number, n: number
 
 const ICONS: { app: XpAppId; label: string; icon: XpIconKey; path?: string }[] = [
   { app: "explorer", label: "My Computer", icon: "myComputer" },
+  { app: "career", label: "Career Overview", icon: "about" },
   { app: "terminal", label: "Terminal", icon: "terminal" },
   { app: "editor", label: "Editor", icon: "editor" },
-  { app: "notepad", label: "about.rtf", icon: "document", path: `${HOME}/about.md` },
-  { app: "notepad", label: "experience.log", icon: "log", path: `${HOME}/experience.log` },
-  { app: "iexplore", label: "Internet Explorer", icon: "iexplore" },
+  { app: "notepad", label: "About Me", icon: "document", path: `${HOME}/about.md` },
+  { app: "notepad", label: "Work Experience", icon: "log", path: `${HOME}/experience.log` },
+  { app: "iexplore", label: "Internet Explorer — Projects", icon: "iexplore" },
+  { app: "notepad", label: "Technical Skills", icon: "document", path: `${HOME}/skills.txt` },
   { app: "camera", label: "Camera", icon: "camera" },
-  { app: "notepad", label: "contact.bat", icon: "contact", path: `${HOME}/contact.sh` },
+  { app: "notepad", label: "Contact Me", icon: "contact", path: `${HOME}/contact.sh` },
 ];
 
 export function XpDesktop({ initial = "welcome" }: { initial?: XpInitial }) {
@@ -225,6 +231,7 @@ export function XpDesktop({ initial = "welcome" }: { initial?: XpInitial }) {
               className="xp-icon"
               onClick={() => launch(icon.app, icon.path)}
               aria-label={`Open ${icon.label}`}
+              title={icon.path ? displayNameForPath(icon.path) : icon.label}
             >
               <span className="xp-icon__glyph" aria-hidden="true">
                 <img src={xpIcon(icon.icon)} alt="" width={32} height={32} draggable={false} />
@@ -248,7 +255,7 @@ export function XpDesktop({ initial = "welcome" }: { initial?: XpInitial }) {
             onMinimize={minimize}
             onClose={close}
             menu={
-              w.app === "editor" || w.app === "iexplore" ? undefined : w.app === "camera" ? (
+              w.app === "career" || w.app === "editor" || w.app === "iexplore" ? undefined : w.app === "camera" ? (
                 <>
                   <span>File</span>
                   <span>Edit</span>
@@ -293,7 +300,7 @@ export function XpDesktop({ initial = "welcome" }: { initial?: XpInitial }) {
             status={
               <>
                 <span className="xp-statusbar__grow">
-                  {w.app === "explorer"
+                  {w.app === "career" ? profile.fullName : w.app === "explorer"
                     ? `${(w.path ?? HOME).replace(HOME, "My Computer › fadlan")}`
                     : w.app === "terminal"
                       ? `${profile.user}@${profile.host}`
@@ -307,6 +314,7 @@ export function XpDesktop({ initial = "welcome" }: { initial?: XpInitial }) {
               </>
             }
           >
+            {w.app === "career" && <CareerOverview onOpen={openFile} onReturn={() => close(w.id)} />}
             {w.app === "terminal" ? <TerminalApp onOpenFile={openFile} /> : null}
             {w.app === "editor" ? (
               <div style={{ height: "100%", minHeight: 0 }}>
