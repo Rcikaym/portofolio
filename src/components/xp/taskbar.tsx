@@ -1,7 +1,7 @@
 "use client";
 
 import { CvAction } from "../portfolio-actions";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { XpAppId, XpWindow } from "./xp-types";
 import { windowIconKey } from "./app-defs";
 import { xpIcon, type XpIconKey } from "./xp-icons";
@@ -57,13 +57,29 @@ export function Taskbar({
     const t = window.setInterval(() => setNow(new Date()), 20_000);
     return () => window.clearInterval(t);
   }, []);
+  const menu = useRef<HTMLElement>(null);
+  const start = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (!startOpen) return;
+    menu.current?.querySelector("button")?.focus();
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onCloseStart();
+      if (e.key === "Escape") {
+        onCloseStart();
+        start.current?.focus();
+      }
     };
+    const outside = (event: Event) => {
+      const target = event.target as Node;
+      if (!menu.current?.contains(target) && !start.current?.contains(target)) onCloseStart();
+    };
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("focusin", outside);
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("focusin", outside);
+      window.removeEventListener("keydown", onKey);
+    };
   }, [startOpen, onCloseStart]);
 
   const time = now.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
@@ -71,7 +87,7 @@ export function Taskbar({
   return (
     <>
       {startOpen ? (
-        <nav className="xp-startmenu" aria-label="Start menu">
+        <nav ref={menu} id="xp-startmenu" className="xp-startmenu" aria-label="Start menu">
           <div className="xp-startmenu__head">
             <img src={xpIcon("user")} alt="" width={40} height={40} draggable={false} />
             fadlan
@@ -131,7 +147,8 @@ export function Taskbar({
           type="button"
           className="xp-start"
           aria-expanded={startOpen}
-          aria-haspopup="menu"
+          ref={start}
+          aria-controls={startOpen ? "xp-startmenu" : undefined}
           onClick={onToggleStart}
         >
           <img src={xpIcon("user")} alt="" width={20} height={20} draggable={false} /> start

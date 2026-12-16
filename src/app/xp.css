@@ -2315,3 +2315,5 @@ img[src*="terminal.png"] {
   .xp-paint__main { min-height: 310px; }
   .xp-win-body .ide-title__go kbd { display: none; }
 }
+.xp-boot__skip { bottom: max(4px, 11% - 44px); }
+.xp-boot__skip:focus-visible { outline: 2px solid white; }

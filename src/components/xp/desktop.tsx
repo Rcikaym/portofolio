@@ -16,6 +16,7 @@ import {
 } from "./apps";
 import { IdeWorkspace } from "@/components/ide-workspace";
 import { HOME, profile } from "@/lib/content";
+import { destinationFrom, describeDestination } from "@/lib/destination";
 import { defaultOpen } from "@/lib/shell";
 import { xpId, type XpAppId, type XpWindow } from "./xp-types";
 import {
@@ -55,7 +56,7 @@ function makeWindow(app: XpAppId, path: string | undefined, z: number, n: number
     case "terminal":
       return { ...base, title: "Terminal — fadlan@rcikaym" };
     case "editor":
-      return { ...base, title: "Editor — fadlan workspace" };
+      return { ...base, title: "Editor — fadlan workspace", path: path ?? defaultOpen() };
     case "explorer":
       return { ...base, title: "My Computer — fadlan", path: path ?? HOME };
     case "notepad": {
@@ -70,7 +71,7 @@ function makeWindow(app: XpAppId, path: string | undefined, z: number, n: number
       };
     }
     case "iexplore":
-      return { ...base, title: "Internet Explorer — Projects" };
+      return { ...base, title: "Internet Explorer — Projects", path };
     case "camera":
       return {
         ...base,
@@ -95,6 +96,7 @@ const ICONS: { app: XpAppId; label: string; icon: XpIconKey; path?: string }[] =
 ];
 
 export function XpDesktop({ initial = "welcome" }: { initial?: XpInitial }) {
+  const [direct] = useState(() => destinationFrom(location.search));
   const [windows, setWindows] = useState<XpWindow[]>(() => {
     let z = 10;
     const n = () => {
@@ -103,6 +105,8 @@ export function XpDesktop({ initial = "welcome" }: { initial?: XpInitial }) {
     };
     const narrow =
       typeof window !== "undefined" ? window.innerWidth < 800 || window.innerHeight < 540 : false;
+    if (direct) return [makeWindow(direct.app, direct.path, n(), 0, narrow)];
+    if (new URLSearchParams(location.search).get("view") === "desktop") return [];
     if (initial === "terminal") {
       return [
         makeWindow("terminal", undefined, n(), 0, narrow),
@@ -114,10 +118,12 @@ export function XpDesktop({ initial = "welcome" }: { initial?: XpInitial }) {
     }
     return [makeWindow("notepad", defaultOpen(), n(), 0, narrow)];
   });
-  const activeId = windows.reduce<XpWindow | undefined>((top, w) =>
-    !w.minimized && (!top || w.z > top.z) ? w : top, undefined)?.id ?? null;
+  const active = windows.reduce<XpWindow | undefined>((top, w) =>
+    !w.minimized && (!top || w.z > top.z) ? w : top, undefined);
+  const activeId = active?.id ?? null;
   const [startOpen, setStartOpen] = useState(false);
   const [booted, setBooted] = useState(() => {
+    if (direct || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return true;
     try {
       return (
         typeof window !== "undefined" &&
@@ -136,9 +142,12 @@ export function XpDesktop({ initial = "welcome" }: { initial?: XpInitial }) {
     (app: XpAppId, path?: string) => {
       const win = makeWindow(app, path, ++zRef.current, windows.length, small);
       setWindows((prev) => {
-        const found = prev.find((w) => w.app === app && w.path === win.path);
+        const found = prev.find((w) => w.app === app && (app !== "notepad" || w.path === win.path));
         if (!found) return [...prev, win];
-        return prev.map((w) => w === found ? { ...w, minimized: false, z: win.z } : w);
+        return prev.map((w) => w === found ? {
+          ...w, minimized: false, z: win.z,
+          path: app === "iexplore" ? path : path ?? w.path,
+        } : w);
       });
     },
     [windows.length, small],
@@ -153,23 +162,59 @@ export function XpDesktop({ initial = "welcome" }: { initial?: XpInitial }) {
     return () => observer.disconnect();
   }, []);
 
-  // boot overlay (XP loader, skippable, reduced-motion aware)
+  // Treat browser history as a series of destinations, not serialized desktops.
+  const { search, title } = describeDestination(active);
+  const previous = useRef(search);
+  useEffect(() => {
+    document.title = title;
+    if (previous.current === search) return;
+    previous.current = search;
+    const params = new URLSearchParams(location.search);
+    for (const key of ["view", "project", "app", "file"]) params.delete(key);
+    new URLSearchParams(search).forEach((value, key) => params.set(key, value));
+    window.history.pushState(null, "", `?${params}`);
+  }, [search, title]);
+
+  useEffect(() => {
+    const restore = () => {
+      setStartOpen(false);
+      if (new URLSearchParams(location.search).get("view") === "desktop") {
+        previous.current = describeDestination().search;
+        setWindows((prev) => prev.map((w) => ({ ...w, minimized: true })));
+        return;
+      }
+      const dest = destinationFrom(location.search) ?? (initial === "editor"
+        ? { app: "editor" as const, path: defaultOpen() }
+        : { app: "notepad" as const, path: defaultOpen() });
+      previous.current = describeDestination(dest).search;
+      launch(dest.app, dest.path);
+    };
+    window.addEventListener("popstate", restore);
+    return () => window.removeEventListener("popstate", restore);
+  }, [initial, launch]);
+
+  const navigate = useCallback((id: string, path?: string) => {
+    setWindows((prev) => prev.map((w) => w.id === id ? { ...w, path } : w));
+  }, []);
+
+  const dismiss = useCallback(() => {
+    setBooted(true);
+    try { sessionStorage.setItem(BOOT_KEY, "1"); } catch { /* private mode */ }
+  }, [setBooted]);
   useEffect(() => {
     if (booted) return;
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const t = window.setTimeout(
-      () => {
-        setBooted(true);
-        try {
-          sessionStorage.setItem(BOOT_KEY, "1");
-        } catch {
-          /* private mode */
-        }
-      },
-      reduce ? 300 : 1900,
-    );
-    return () => window.clearTimeout(t);
-  }, [booted]);
+    const skip = (event: KeyboardEvent) => {
+      if (event.altKey || event.ctrlKey || event.metaKey) return;
+      event.preventDefault();
+      dismiss();
+    };
+    window.addEventListener("keydown", skip);
+    const timer = window.setTimeout(dismiss, 1500);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("keydown", skip);
+    };
+  }, [booted, dismiss]);
 
   const focus = useCallback((id: string) => {
     const z = ++zRef.current;
@@ -194,10 +239,12 @@ export function XpDesktop({ initial = "welcome" }: { initial?: XpInitial }) {
     [launch],
   );
 
+  const closeStart = useCallback(() => setStartOpen(false), [setStartOpen]);
+
   const showChooser = useCallback(() => {
     setStartOpen(false);
     launch("notepad", defaultOpen());
-  }, [launch]);
+  }, [launch, setStartOpen]);
 
   const powerOff = useCallback(() => {
     setStartOpen(false);
@@ -208,10 +255,14 @@ export function XpDesktop({ initial = "welcome" }: { initial?: XpInitial }) {
       /* private mode */
     }
     setBooted(false);
-  }, []);
+  }, [setBooted, setStartOpen]);
 
   useEffect(() => {
-    if (!activeId && booted) document.querySelector<HTMLButtonElement>(".xp-start")?.focus();
+    if (!booted) return;
+    if (!activeId) document.querySelector<HTMLButtonElement>(".xp-start")?.focus();
+    else if (document.activeElement === document.body) {
+      stageRef.current?.querySelector<HTMLElement>(".xp-win.is-active")?.focus({ preventScroll: true });
+    }
   }, [activeId, booted]);
 
   return (
@@ -222,7 +273,7 @@ export function XpDesktop({ initial = "welcome" }: { initial?: XpInitial }) {
         skip to taskbar
       </a>
 
-      <div className="xp-stage" ref={stageRef}>
+      <main className="xp-stage" ref={stageRef} inert={!booted}>
         <div className="xp-icons" role="toolbar" aria-label="Desktop icons">
           {ICONS.map((icon) => (
             <button
@@ -318,7 +369,7 @@ export function XpDesktop({ initial = "welcome" }: { initial?: XpInitial }) {
             {w.app === "terminal" ? <TerminalApp onOpenFile={openFile} /> : null}
             {w.app === "editor" ? (
               <div style={{ height: "100%", minHeight: 0 }}>
-                <IdeWorkspace />
+                <IdeWorkspace file={w.path} onNavigate={(path) => navigate(w.id, path)} />
               </div>
             ) : null}
             {w.app === "explorer" ? (
@@ -331,14 +382,14 @@ export function XpDesktop({ initial = "welcome" }: { initial?: XpInitial }) {
               <LogViewApp path={w.path ?? defaultOpen()} onOpenFile={openFile} />
             ) : null}
             {w.app === "notepad" && docKind === "shell" ? <ContactApp /> : null}
-            {w.app === "iexplore" ? <IExploreApp onOpenFile={openFile} /> : null}
+            {w.app === "iexplore" ? <IExploreApp slug={w.path} onNavigate={(slug) => navigate(w.id, slug)} onOpenFile={openFile} /> : null}
             {w.app === "camera" ? <CameraApp /> : null}
           </WindowFrame>
           );
         })}
-      </div>
+      </main>
 
-      <div id="xp-tasks">
+      <div id="xp-tasks" tabIndex={-1} inert={!booted}>
         <Taskbar
           windows={windows}
           activeId={activeId}
@@ -346,7 +397,7 @@ export function XpDesktop({ initial = "welcome" }: { initial?: XpInitial }) {
           onToggleStart={() => setStartOpen((v) => !v)}
           onFocus={focus}
           onLaunch={launch}
-          onCloseStart={() => setStartOpen(false)}
+          onCloseStart={closeStart}
           onShowChooser={showChooser}
           onPowerOff={powerOff}
         />
@@ -355,25 +406,10 @@ export function XpDesktop({ initial = "welcome" }: { initial?: XpInitial }) {
       {!booted ? (
         <div
           className="xp-boot"
-          role="status"
+          role="dialog"
+          aria-modal="true"
           aria-label="Welcome to fadlanxp"
-          onClick={() => {
-            setBooted(true);
-            try {
-              sessionStorage.setItem(BOOT_KEY, "1");
-            } catch {
-              /* private mode */
-            }
-          }}
-          onKeyDown={() => {
-            setBooted(true);
-            try {
-              sessionStorage.setItem(BOOT_KEY, "1");
-            } catch {
-              /* private mode */
-            }
-          }}
-          tabIndex={0}
+          onClick={dismiss}
         >
           <p className="xp-boot__brand">
             fadlan<sup>xp</sup> <span>Professional</span>
@@ -390,15 +426,7 @@ export function XpDesktop({ initial = "welcome" }: { initial?: XpInitial }) {
           <button
             type="button"
             className="xp-boot__skip"
-            onClick={(e) => {
-              e.stopPropagation();
-              setBooted(true);
-              try {
-                sessionStorage.setItem(BOOT_KEY, "1");
-              } catch {
-                /* private mode */
-              }
-            }}
+            autoFocus
           >
             Skip
           </button>

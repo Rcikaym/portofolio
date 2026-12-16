@@ -57,13 +57,18 @@ const PANEL_ICONS: Record<IdePanel, typeof Folder> = {
 };
 
 export function IdeWorkspace({
-  onChangeSession,
+  onChangeSession, file, onNavigate,
 }: {
+  file?: string;
+  onNavigate?: (path: string) => void;
   onChangeSession?: () => void;
 }) {
   const [cwd, setCwd] = useState(HOME);
-  const [openPath, setOpenPath] = useState(defaultOpen());
+  const [localPath, setLocalPath] = useState(defaultOpen());
+  const openPath = file ?? localPath;
+  const setOpenPath = onNavigate ?? setLocalPath;
   const [tabs, setTabs] = useState<string[]>(() => [defaultOpen()]);
+  if (!tabs.includes(openPath)) setTabs([...tabs, openPath]);
   const [panel, setPanel] = useState<IdePanel>("files");
   const root = useRef<HTMLDivElement>(null);
   const [compact, setCompact] = useState(true);
@@ -137,20 +142,17 @@ export function IdeWorkspace({
         }
       }
     },
-    [copyEmail, cwd],
+    [copyEmail, cwd, setOpenPath],
   );
 
   const closeTab = useCallback(
     (path: string) => {
-      setTabs((prev) => {
-        const nextPath = nextTab(prev, path, openPath);
-        const remain = prev.filter((tab) => tab !== path);
-        const next = remain.length === 0 ? [nextPath] : remain;
-        setOpenPath(nextPath);
-        return next;
-      });
+      const nextPath = nextTab(tabs, path, openPath);
+      const remain = tabs.filter((tab) => tab !== path);
+      setTabs(remain.length ? remain : [nextPath]);
+      setOpenPath(nextPath);
     },
-    [openPath],
+    [openPath, setOpenPath, tabs],
   );
 
   /* Rail buttons are single-purpose: they show/switch panels, never hide.

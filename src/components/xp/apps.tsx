@@ -1255,12 +1255,29 @@ function ieResolve(raw: string): { page: IePage; external?: string } {
   return { page: { url, kind: "error" } };
 }
 
-export function IExploreApp({ onOpenFile }: { onOpenFile: (path: string) => void }) {
+export function IExploreApp({ onOpenFile, slug, onNavigate }: {
+  onOpenFile: (path: string) => void;
+  slug?: string;
+  onNavigate: (slug?: string) => void;
+}) {
   const [hist, setHist] = useState<IePage[]>([{ url: IE_HOME, kind: "home" }]);
   const [idx, setIdx] = useState(0);
   const [draft, setDraft] = useState<string | null>(null);
   const [rev, setRev] = useState(0);
   const page = hist[idx] ?? { url: IE_HOME, kind: "home" as const };
+
+  // A desktop link or browser history traversal can also select an IE page.
+  if (slug !== (page.kind === "project" ? page.slug : undefined)) {
+    const existing = hist.findIndex((item) => slug ? item.kind === "project" && item.slug === slug : item.kind === "home");
+    if (existing >= 0) setIdx(existing);
+    else if (slug) {
+      const project = projectBySlug(slug)!;
+      const url = `${isWorkProject(project) ? IE_WORK : IE_HOME}/${slug}`;
+      setHist([...hist, { kind: "project", slug, url }]);
+      setIdx(hist.length);
+    }
+    setDraft(null);
+  }
 
   const go = useCallback(
     (raw: string) => {
@@ -1272,19 +1289,21 @@ export function IExploreApp({ onOpenFile }: { onOpenFile: (path: string) => void
       }
       setHist((prev) => [...prev.slice(0, idx + 1), next]);
       setIdx(idx + 1);
+      onNavigate(next.kind === "project" ? next.slug : undefined);
       setDraft(null);
     },
-    [idx],
+    [idx, onNavigate],
   );
 
-  const back = useCallback(() => {
-    setIdx((i) => Math.max(0, i - 1));
+  const visit = (index: number) => {
+    const item = hist[index];
+    if (!item) return;
     setDraft(null);
-  }, []);
-  const fwd = useCallback(() => {
-    setDraft(null);
-    setIdx((i) => i + 1);
-  }, []);
+    setIdx(index);
+    onNavigate(item.kind === "project" ? item.slug : undefined);
+  };
+  const back = () => visit(idx - 1);
+  const fwd = () => visit(idx + 1);
   const refresh = useCallback(() => {
     setDraft(null);
     setRev((r) => r + 1);
