@@ -95,6 +95,7 @@ export function WindowFrame({
       <div
         className="xp-titlebar"
         tabIndex={0}
+        role="group"
         aria-label="Window title. Alt and arrows to move, add Control to resize."
         onKeyDown={(event) => {
           if (!event.altKey || !event.key.startsWith("Arrow")) return;

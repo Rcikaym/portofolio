@@ -24,7 +24,6 @@ import {
 } from "@/lib/shell";
 import { xpIcon } from "./xp-icons";
 import { displayNameForPath } from "./app-defs";
-
 import { CopyEmail } from "../copy-email";
 
 /* ---------- WordPad: rich document viewer (reuses FileView) ---------- */

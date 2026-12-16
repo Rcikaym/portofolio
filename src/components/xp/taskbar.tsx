@@ -60,6 +60,10 @@ export function Taskbar({
   }, []);
   const menu = useRef<HTMLElement>(null);
   const start = useRef<HTMLButtonElement>(null);
+  const tasks = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    tasks.current?.querySelector(".is-on")?.scrollIntoView({ inline: "nearest", block: "nearest" });
+  }, [activeId]);
   useEffect(() => {
     if (!startOpen) return;
     menu.current?.querySelector("button")?.focus();
@@ -154,10 +158,11 @@ export function Taskbar({
         >
           <Image unoptimized src={xpIcon("user")} alt="" width={20} height={20} draggable={false} /> start
         </button>
-        <div className="xp-tasks" role="toolbar" aria-label="Open windows">
+        <div ref={tasks} className="xp-tasks" role="group" aria-label="Open windows">
           {windows.map((w) => (
             <button
               key={w.id}
+              title={w.title}
               type="button"
               className={w.id === activeId && !w.minimized ? "xp-task is-on" : "xp-task"}
               aria-pressed={w.id === activeId && !w.minimized}

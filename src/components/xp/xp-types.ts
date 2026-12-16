@@ -11,7 +11,7 @@ export type XpWindow = {
   id: string;
   app: XpAppId;
   title: string;
-  /** file path for notepad/explorer, undefined otherwise */
+  /** Virtual filesystem path for documents and Editor, or project slug for IE. */
   path?: string;
   x: number;
   y: number;

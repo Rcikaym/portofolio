@@ -89,7 +89,7 @@ function DirList({
     const featured = featuredProjects.filter((project) => entries.includes(project));
     const archive = entries.filter((project) => !project.featured);
     return (
-      <article className="doc">
+      <article className="doc project-directory">
         <h1>{name === "work" ? "Client Projects" : "Public Projects"}</h1>
         {[featured, archive].map((group, index) => group.length > 0 && (
           <section key={index}>

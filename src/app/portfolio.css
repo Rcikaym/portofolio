@@ -247,3 +247,25 @@
   .career a { color: #003da0; }
   .career { max-width: 100%; }
 }
+
+.xp-root .avatar { background: white; }
+.xp-root .project-directory h2 {
+  margin-top: 12px;
+  padding: 5px 8px;
+  font: bold 13px Tahoma, sans-serif;
+  color: var(--xp-navy);
+  background: #e3efff;
+  border-block: 1px solid #b2c8e8;
+}
+.xp-root .project-directory h3 { font-weight: bold; font-size: 16px; }
+.xp-root .project-directory .index-link { font-size: 12px; }
+@container xpwin (max-width: 24rem) {
+  .xp-logview__count { min-width: 110px; }
+  .xp-logview__filter { flex-basis: 100%; min-height: 32px; }
+}
+@media (max-height: 420px) {
+  .xp-startmenu__head { padding: 3px 8px; }
+  .xp-startmenu__head img { width: 26px; height: 26px; }
+  .xp-startmenu__foot { padding-block: 3px; }
+  .xp-root .xp-win-body .ide-menu__list { max-height: calc(100dvh - 190px); }
+}

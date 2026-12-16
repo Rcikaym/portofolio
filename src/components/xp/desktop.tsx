@@ -66,7 +66,14 @@ function makeWindow(app: XpAppId, path: string | undefined, z: number, n: number
       return { ...base, title: "My Computer — fadlan", path: path ?? HOME };
     case "notepad": {
       const target = path ?? defaultOpen();
-      if (target === defaultOpen()) return { ...base, title: docTitleForPath(target), path: target, w: 708, h: 632, x: Math.max(128, (window.innerWidth - 708) / 2), y: Math.max(16, (window.innerHeight - 670) / 2) };
+      if (target === defaultOpen()) {
+        return {
+          ...base, title: docTitleForPath(target), path: target,
+          w: 708, h: 632,
+          x: Math.max(128, (window.innerWidth - 708) / 2),
+          y: Math.max(16, (window.innerHeight - 670) / 2),
+        };
+      }
       return {
         ...base,
         title: docTitleForPath(target),
@@ -128,7 +135,7 @@ export function XpDesktop({ initial = "welcome" }: { initial?: XpInitial }) {
   const activeId = active?.id ?? null;
   const [startOpen, setStartOpen] = useState(false);
   const [booted, setBooted] = useState(() => {
-    if (direct || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return true;
+    if (direct || new URLSearchParams(location.search).get("view") === "desktop" || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return true;
     try {
       return (
         typeof window !== "undefined" &&
@@ -251,6 +258,10 @@ export function XpDesktop({ initial = "welcome" }: { initial?: XpInitial }) {
     launch("notepad", defaultOpen());
   }, [launch, setStartOpen]);
 
+  const showDesktop = () => {
+    setWindows((prev) => prev.map((w) => ({ ...w, minimized: true })));
+  };
+
   const powerOff = useCallback(() => {
     setStartOpen(false);
     setWindows([]);
@@ -279,7 +290,7 @@ export function XpDesktop({ initial = "welcome" }: { initial?: XpInitial }) {
       </a>
 
       <main className="xp-stage" ref={stageRef} inert={!booted}>
-        <div className="xp-icons" role="toolbar" aria-label="Desktop icons">
+        <div className="xp-icons" role="group" aria-label="Desktop icons">
           {ICONS.map((icon) => (
             <button
               key={`${icon.app}-${icon.label}`}
@@ -370,7 +381,7 @@ export function XpDesktop({ initial = "welcome" }: { initial?: XpInitial }) {
               </>
             }
           >
-            {w.app === "career" && <CareerOverview onOpen={openFile} onReturn={() => close(w.id)} />}
+            {w.app === "career" && <CareerOverview onOpen={openFile} onReturn={showDesktop} />}
             {w.app === "terminal" ? <TerminalApp onOpenFile={openFile} /> : null}
             {w.app === "editor" ? (
               <div style={{ height: "100%", minHeight: 0 }}>
