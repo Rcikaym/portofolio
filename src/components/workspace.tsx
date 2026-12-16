@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { useCopyEmail } from "./copy-email";
 import { FileView } from "@/components/file-view";
 import { FileTree } from "@/components/file-tree";
 import { HOME, profile } from "@/lib/content";
@@ -35,10 +36,7 @@ export function Workspace({
   const [cwd, setCwd] = useState(HOME);
   const [openPath, setOpenPath] = useState(defaultOpen());
   const [treeOpen, setTreeOpen] = useState(false);
-  const [copied, setCopied] = useState(false);
-  const [copyState, setCopyState] = useState<"idle" | "loading" | "error" | "success">(
-    "idle",
-  );
+  const { copyEmail, copyState } = useCopyEmail();
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [boot, setBoot] = useState<"unknown" | "on" | "off">("unknown");
@@ -119,21 +117,6 @@ export function Workspace({
     window.setTimeout(() => inputRef.current?.focus(), 0);
   }, []);
 
-  const copyEmail = useCallback(async (email: string = profile.email) => {
-    setCopyState("loading");
-    try {
-      await navigator.clipboard.writeText(email);
-      setCopied(true);
-      setCopyState("success");
-      window.setTimeout(() => {
-        setCopied(false);
-        setCopyState("idle");
-      }, 2500);
-    } catch {
-      setCopyState("error");
-      push("err", "clipboard: permission denied — use mailto instead");
-    }
-  }, [push]);
 
   const applyActions = useCallback(
     (actions: ShellAction[]) => {
@@ -169,7 +152,10 @@ export function Workspace({
                 ? "dim"
                 : "out";
         const mail = action.lines.find((line) => line.startsWith("MAILTO="));
-        if (mail) void copyEmail(mail.slice(7));
+        if (mail) {
+          pushLines("out", [mail.slice(7)]);
+          void copyEmail(mail.slice(7));
+        }
         pushLines(kind, action.lines);
       }
     },
@@ -213,7 +199,7 @@ export function Workspace({
       run(value);
       return;
     }
-    if (event.key === "Tab") {
+    if (event.key === "Tab" && !event.shiftKey && complete(value, cwd) !== value) {
       event.preventDefault();
       setInput(complete(value, cwd));
       return;
@@ -351,6 +337,7 @@ export function Workspace({
 
   return (
     <>
+      <span role="status" className="sr-only">{copyState === "error" ? "Clipboard blocked" : copyState === "success" ? "Email copied" : ""}</span>
       {boot === "on" ? <BootIntro onDone={finishBoot} /> : null}
       {boot === "unknown" ? <BootGate /> : null}
     <div
@@ -459,8 +446,6 @@ export function Workspace({
             <FileView
               path={openPath}
               onOpen={openFile}
-              onCopyEmail={() => void copyEmail()}
-              copied={copied}
             />
           </ScrollArea>
         </section>

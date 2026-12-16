@@ -2,7 +2,7 @@ import { useContext } from "react";
 import { CvAction, DesktopLaunch, PortfolioAssets } from "./portfolio-actions";
 import { xpIcon } from "./xp/xp-icons";
 import Image from "next/image";
-import { Button } from "@/components/ui/button";
+import { CopyEmail } from "./copy-email";
 import {
   HOME,
   featuredProjects,
@@ -29,16 +29,12 @@ export type FileSkin = "unix" | "ide";
 type FileViewProps = {
   path: string;
   onOpen: (path: string) => void;
-  onCopyEmail: () => void;
-  copied: boolean;
   skin?: FileSkin;
 };
 
 export function FileView({
   path,
   onOpen,
-  onCopyEmail,
-  copied,
   skin = "unix",
 }: FileViewProps) {
   const entry = findEntry(path);
@@ -62,7 +58,7 @@ export function FileView({
   }
   if (name === "contact.sh") {
     return (
-      <Contact skin={skin} onCopyEmail={onCopyEmail} copied={copied} />
+      <Contact skin={skin} />
     );
   }
   const project = projectByFilename(name);
@@ -326,12 +322,8 @@ function Skills({ onOpen }: { onOpen: (path: string) => void }) {
 
 function Contact({
   skin,
-  onCopyEmail,
-  copied,
 }: {
   skin: FileSkin;
-  onCopyEmail: () => void;
-  copied: boolean;
 }) {
   if (skin === "ide") {
     return (
@@ -364,15 +356,8 @@ function Contact({
           </div>
         </dl>
         <div className="contact-row">
-          <Button
-            type="button"
-            variant="outline"
-            className="cmd"
-            onClick={onCopyEmail}
-            data-state={copied ? "success" : undefined}
-          >
-            {copied ? "Copied" : "Copy email"}
-          </Button>
+          <CopyEmail />
+          <CvAction />
           <a className="cmd-link" href={`mailto:${profile.email}`}>
             Email
           </a>
@@ -411,15 +396,8 @@ LI=${profile.linkedin}
         </code>
       </pre>
       <div className="contact-row">
-        <Button
-          type="button"
-          variant="outline"
-          className="cmd"
-          onClick={onCopyEmail}
-          data-state={copied ? "success" : undefined}
-        >
-          {copied ? "[ copied ]" : "[ copy mail ]"}
-        </Button>
+        <CopyEmail />
+          <CvAction />
         <a className="cmd-link" href={`mailto:${profile.email}`}>
           [ mailto ]
         </a>

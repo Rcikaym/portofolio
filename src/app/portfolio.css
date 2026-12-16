@@ -157,3 +157,6 @@
 .plc-edge b { display: block; margin-bottom: 6px; }
 .plc-config { margin-top: 10px; border-top: 1px solid #aec2df; padding: 6px 0; }
 .plc-arrow { padding: 3px 0; }
+
+.copy-error { color: var(--xp-err, var(--color-error)); flex-basis: 100%; }
+.xp-root .xp-shellview__actions { font-size: 13px; }

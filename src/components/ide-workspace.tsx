@@ -22,6 +22,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { FileTree } from "@/components/file-tree";
+import { useCopyEmail } from "./copy-email";
 import { FileView } from "@/components/file-view";
 import { HOME, fsEntries, profile } from "@/lib/content";
 import {
@@ -38,7 +39,6 @@ import {
 } from "@/lib/ide";
 import { defaultOpen, parseCommand, type ShellAction } from "@/lib/shell";
 
-type CopyState = "idle" | "loading" | "error" | "success";
 type MenuId = "file" | "view" | "go" | "help" | null;
 type PaletteKind = "file" | "command";
 type PaletteRow = {
@@ -90,8 +90,7 @@ export function IdeWorkspace({
   const [query, setQuery] = useState("");
   const [searchQ, setSearchQ] = useState("");
   const [active, setActive] = useState(0);
-  const [copied, setCopied] = useState(false);
-  const [copyState, setCopyState] = useState<CopyState>("idle");
+  const { copyEmail, copyState, copied } = useCopyEmail();
 
   const [palette, setPalette] = useState<HTMLDialogElement | null>(null);
   const paletteInputRef = useRef<HTMLInputElement>(null);
@@ -99,20 +98,6 @@ export function IdeWorkspace({
 
   const searchFieldId = useId();
 
-  const copyEmail = useCallback(async (email: string = profile.email) => {
-    setCopyState("loading");
-    try {
-      await navigator.clipboard.writeText(email);
-      setCopied(true);
-      setCopyState("success");
-      window.setTimeout(() => {
-        setCopied(false);
-        setCopyState("idle");
-      }, 2500);
-    } catch {
-      setCopyState("error");
-    }
-  }, []);
 
   const openFile = useCallback(
     (raw: string) => {
@@ -721,14 +706,12 @@ export function IdeWorkspace({
               path={openPath}
               skin="ide"
               onOpen={openFile}
-              onCopyEmail={() => void copyEmail()}
-              copied={copied}
             />
           </ScrollArea>
         </section>
       </div>
 
-      <footer className="ide-status">
+      <footer className="ide-status" role="status">
         <p>
           <a href={remote.url} target="_blank" rel="noreferrer">
             {remote.host}

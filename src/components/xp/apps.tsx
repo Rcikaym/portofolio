@@ -39,20 +39,7 @@ import {
 import { xpIcon } from "./xp-icons";
 import { displayNameForPath } from "./app-defs";
 
-/* ---------- shared: copy-email hook ---------- */
-export function useCopyEmail() {
-  const [copied, setCopied] = useState(false);
-  const copyEmail = useCallback(async (email: string = profile.email) => {
-    try {
-      await navigator.clipboard.writeText(email);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 2000);
-    } catch {
-      /* clipboard blocked */
-    }
-  }, []);
-  return { copied, copyEmail };
-}
+import { CopyEmail } from "../copy-email";
 
 /* ---------- WordPad: rich document viewer (reuses FileView) ---------- */
 function openResolved(raw: string, cwd: string, onOpenFile: (path: string) => void) {
@@ -94,8 +81,6 @@ export function WordPadApp({
             path={path}
             skin="ide"
             onOpen={open}
-            onCopyEmail={() => {}}
-            copied={false}
           />
         </div>
       </ScrollArea>
@@ -165,8 +150,6 @@ export function LogViewApp({
             path={path}
             skin="ide"
             onOpen={open}
-            onCopyEmail={() => {}}
-            copied={false}
           />
         </div>
       </ScrollArea>
@@ -187,7 +170,6 @@ const CONTACT_BAT = [
 ];
 
 export function ContactApp() {
-  const { copied, copyEmail } = useCopyEmail();
   return (
     <ScrollArea style={{ height: "100%" }}>
       <div className="xp-shellview">
@@ -222,21 +204,14 @@ export function ContactApp() {
         </dl>
         <div className="xp-shellview__actions">
           <CvAction />
-          <button
-            type="button"
-            className="cmd"
-            onClick={() => void copyEmail()}
-            data-state={copied ? "success" : undefined}
-          >
-            {copied ? "Copied" : "Copy email"}
-          </button>
-          <a className="cmd-link" href={`mailto:${profile.email}`}>
+          <CopyEmail />
+          <a className="portfolio-button" href={`mailto:${profile.email}`}>
             Email
           </a>
-          <a className="cmd-link" href={profile.github} target="_blank" rel="noreferrer">
+          <a className="portfolio-button" href={profile.github} target="_blank" rel="noreferrer">
             GitHub
           </a>
-          <a className="cmd-link" href={profile.linkedin} target="_blank" rel="noreferrer">
+          <a className="portfolio-button" href={profile.linkedin} target="_blank" rel="noreferrer">
             LinkedIn
           </a>
         </div>
@@ -294,8 +269,6 @@ export function ExplorerApp({
           path={dir}
           skin="ide"
           onOpen={open}
-          onCopyEmail={() => {}}
-          copied={false}
         />
       </div>
     </div>
@@ -363,10 +336,9 @@ export function TerminalApp({ onOpenFile }: { onOpenFile: (path: string) => void
         }
         const mail = a.lines.find((l) => l.startsWith("MAILTO="));
         if (mail) {
-          void navigator.clipboard
-            ?.writeText(mail.slice(7))
+          void Promise.resolve().then(() => navigator.clipboard.writeText(mail.slice(7)))
             .then(() => push("log-ok", ["email copied to clipboard"]))
-            .catch(() => {});
+            .catch(() => push("log-err", ["Clipboard blocked. Select the email address to copy it."]));
         }
         push(
           a.tone === "err" ? "log-err" : a.tone === "ok" ? "log-ok" : a.tone === "dim" ? "log-dim" : "log-out",
@@ -386,7 +358,7 @@ export function TerminalApp({ onOpenFile }: { onOpenFile: (path: string) => void
 
   return (
     <div className="xp-term">
-      <div className="xp-term__log">
+      <div className="xp-term__log" role="log">
         {log.map((l) => (
           <p key={l.id} style={{ margin: 0, whiteSpace: "pre-wrap", overflowWrap: "anywhere", color: TERM_COLORS[l.kind] ?? "#c0c0c0" }}>
             {l.text}
@@ -409,7 +381,7 @@ export function TerminalApp({ onOpenFile }: { onOpenFile: (path: string) => void
           value={input}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === "Tab") {
+            if (e.key === "Tab" && !e.shiftKey && complete(e.currentTarget.value, cwd) !== e.currentTarget.value) {
               e.preventDefault();
               setInput(complete(e.currentTarget.value, cwd));
             } else if (e.key === "ArrowUp") {
