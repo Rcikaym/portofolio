@@ -33,3 +33,45 @@ Add an approved CV to `public/Fadlan-Hamsyari-Priyanto-CV.pdf` and an optional s
 ## Local development
 
 Run `npm ci` and `npm run dev`, then visit [the desktop](http://127.0.0.1:4317).
+
+### Direct links
+
+Append any of these queries to the local address or to the deployed portfolio once updated.
+
+| Destination | Query |
+| --- | --- |
+| Career Overview | `?view=recruiter` |
+| About Me | `?view=about` |
+| Work Experience | `?view=experience` |
+| Featured projects and archive | `?view=projects` |
+| Client Projects | `?view=work` |
+| Technical Skills | `?view=skills` |
+| Contact Me | `?view=contact` |
+| Case study in WordPad | `?project=plc-mes` |
+| Case study in Internet Explorer | `?app=iexplore&project=jira-wanna-be` |
+| File in Editor | `?app=editor&file=experience.log` |
+
+The desktop keeps windows in memory. The URL identifies the current destination. A reload reopens that destination, while the older `theme`, `session` and `classic` options remain available. The welcome dismissal lasts for the browser session.
+
+### Content and media
+
+Edit `src/lib/content.ts` to update shared career records, skills and projects. The optional numeric `featured` field sets display order. The project slug is the stable URL identifier. Files in `work/` represent private clients. Only publish approved information.
+
+No project screenshots or demo videos were supplied. To add approved media, place sanitized screenshots under `public/projects/<slug>/`. Set `screenshots` on the project to an array of objects with `src` (starting with `/projects/`), `alt`, `width` and `height`. The first image becomes the listing cover. Set `video` to an approved demonstration URL. The PLC diagram is rendered from text in `src/components/project-study.tsx`. Keep patient data, internal addresses and private repository links out of public files.
+
+### Verification
+
+With Node.js 22 or 24 and npm installed, run these commands from the repository root.
+
+```sh
+npm ci
+npm run lint
+npx tsc --noEmit
+npm run check
+npm run build
+npm start
+```
+
+In a separate terminal, run `python tests/desktop.py` with Python Playwright and Chromium installed. For example, in a virtual environment run `python -m pip install playwright` and `python -m playwright install chromium`. The test uses a synthetic camera stream. Set `SCREENSHOTS` to a destination directory to capture the viewport checks and print output. No browser automation package is required by the site.
+
+To check the original overlap manually, open `/?app=editor` at 751 × 854. Toggle Explorer with Ctrl+B or Cmd+B, choose a file, and toggle maximize/restore. Use Ctrl+K or Cmd+K for the command palette. On a focused title bar use Alt+arrows to move and Ctrl+Alt+arrows to resize. Open Career Overview from Start to check printing and email actions.
