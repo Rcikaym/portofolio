@@ -95,6 +95,7 @@ def internet_explorer(browser):
     visit(p, "?view=projects")
     address = p.get_by_label("Address", exact=True)
     listing = p.get_by_role("heading", name="Featured projects")
+    expect(p.get_by_role("link", name="Visit Site")).to_have_attribute("href", "https://zavora.life")
     home = "http://fadlan.portfolio/projects"
     invalid = home + "/nonexistent"
 
@@ -472,6 +473,7 @@ def exercise(browser):
     expect(active.locator(".xp-ie__cards li")).to_have_count(8)
     active.get_by_text("View Case Study").nth(3).click()
     expect(active.get_by_text("Backend", exact=True)).to_be_visible()
+    expect(active.locator(".xp-ie__spec")).to_contain_text("live demo requires sign-in")
     p.go_back()
     expect(active.locator(".xp-ie__cards")).to_have_count(2)
     p.go_forward()

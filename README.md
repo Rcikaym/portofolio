@@ -59,6 +59,8 @@ Edit `src/lib/content.ts` to update shared career records, skills and projects. 
 
 No project screenshots or demo videos were supplied. To add approved media, place sanitized screenshots under `public/projects/<slug>/`. Set `screenshots` on the project to an array of objects with `src` (starting with `/projects/`), `alt`, `width` and `height`. The first image becomes the listing cover. Set `video` to an approved demonstration URL. The PLC diagram is rendered from text in `src/components/project-study.tsx`. Keep patient data, internal addresses and private repository links out of public files.
 
+The [Task Management demo](https://jira-wanna-be-frontend.vercel.app) requires sign-in. An approved walkthrough video, sanitized screenshots or a safe read-only demo with sample data would let recruiters review the Kanban workflow without an account.
+
 ### Camera and Paint
 
 Paint adds a transparent drawing layer to the live camera preview. The white page shown while the camera is off is a waiting screen. Turn on the camera to draw or capture. The color picker samples painted pixels. Switching between Camera and Paint keeps the drawing. Capture combines the video, drawing and caption into a PNG. Save any photos you want to keep before minimizing or closing Camera, which releases the stream and clears the in-memory session.
@@ -76,6 +78,6 @@ npm run build
 npm start
 ```
 
-In a separate terminal, run `python tests/desktop.py` with Python Playwright and Chromium installed. For example, in a virtual environment run `python -m pip install playwright` and `python -m playwright install chromium`. The test uses a synthetic camera stream. Set `SCREENSHOTS` to a destination directory to capture the viewport checks and print output. No browser automation package is required by the site.
+In a separate terminal, run `python tests/desktop.py` with Python Playwright and Chromium installed. For example, in a virtual environment run `python -m pip install playwright` and `python -m playwright install chromium`. The tests use Chromium’s synthetic camera stream and simulate a permission denial. They generate an A4 printout in memory and check its text when Poppler’s `pdftotext` is available. Set `SCREENSHOTS` to a destination directory to capture the viewport checks and print output. No browser automation package is required by the site.
 
 To check the original overlap manually, open `/?app=editor` at 751 × 854. Toggle Explorer with Ctrl+B or Cmd+B, choose a file, and toggle maximize/restore. Use Ctrl+K or Cmd+K for the command palette. On a focused title bar use Alt+arrows to move and Ctrl+Alt+arrows to resize. Open Career Overview from Start to check printing and email actions.

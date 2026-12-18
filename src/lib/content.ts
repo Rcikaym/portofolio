@@ -172,7 +172,7 @@ export const projects: Project[] = [
     ],
     demo: "https://jira-wanna-be-frontend.vercel.app",
     language: "TypeScript",
-    note: "Fullstack assessment for NodeWave. Frontend and backend are separate repos.",
+    note: "Full-stack assessment for NodeWave. The frontend and backend have separate repositories. The live demo requires sign-in.",
   },
 ];
 
