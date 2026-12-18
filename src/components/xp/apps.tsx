@@ -22,6 +22,7 @@ import {
   parseCommand,
   type ShellAction,
 } from "@/lib/shell";
+import { xpId } from "./xp-types";
 import { xpIcon } from "./xp-icons";
 import { displayNameForPath } from "./app-defs";
 import { CopyEmail } from "../copy-email";
@@ -433,26 +434,36 @@ function ieResolve(raw: string): { page: IePage; external?: string } {
   return { page: { url, kind: "error" } };
 }
 
-export function IExploreApp({ onOpenFile, slug, onNavigate }: {
+function ieDestination(slug?: string): IePage {
+  const project = slug && projectBySlug(slug);
+  if (!project) return { kind: "home", url: IE_HOME };
+  const url = `${isWorkProject(project) ? IE_WORK : IE_HOME}/${project.slug}`;
+  return { kind: "project", slug: project.slug, url };
+}
+
+export function IExploreApp({ onOpenFile, slug, visitId, onNavigate }: {
   onOpenFile: (path: string) => void;
   slug?: string;
-  onNavigate: (slug?: string) => void;
+  visitId: string;
+  onNavigate: (slug: string | undefined, visitId: string) => void;
 }) {
-  const [hist, setHist] = useState<IePage[]>([{ url: IE_HOME, kind: "home" }]);
-  const [idx, setIdx] = useState(0);
+  const [hist, setHist] = useState(() => {
+    const initial = { id: visitId, page: ieDestination(slug) };
+    return slug ? [{ id: "home", page: ieDestination() }, initial] : [initial];
+  });
+  const [idx, setIdx] = useState(slug ? 1 : 0);
   const [draft, setDraft] = useState<string | null>(null);
   const [rev, setRev] = useState(0);
-  const page = hist[idx] ?? { url: IE_HOME, kind: "home" as const };
+  const { page, id } = hist[idx];
 
-  // A desktop link or browser history traversal can also select an IE page.
-  if (slug !== (page.kind === "project" ? page.slug : undefined)) {
-    const existing = hist.findIndex((item) => slug ? item.kind === "project" && item.slug === slug : item.kind === "home");
+  // A browser traversal selects an exact visit. An explicit desktop launch
+  // appends a new destination, even when the current page has no slug either.
+  if (visitId !== id) {
+    const existing = hist.findIndex((item) => item.id === visitId);
     if (existing >= 0) setIdx(existing);
-    else if (slug) {
-      const project = projectBySlug(slug)!;
-      const url = `${isWorkProject(project) ? IE_WORK : IE_HOME}/${slug}`;
-      setHist([...hist, { kind: "project", slug, url }]);
-      setIdx(hist.length);
+    else {
+      setHist([...hist.slice(0, idx + 1), { id: visitId, page: ieDestination(slug) }]);
+      setIdx(idx + 1);
     }
     setDraft(null);
   }
@@ -465,9 +476,10 @@ export function IExploreApp({ onOpenFile, slug, onNavigate }: {
         setDraft(null);
         return;
       }
-      setHist((prev) => [...prev.slice(0, idx + 1), next]);
+      const visit = xpId("ie");
+      setHist((prev) => [...prev.slice(0, idx + 1), { id: visit, page: next }]);
       setIdx(idx + 1);
-      onNavigate(next.kind === "project" ? next.slug : undefined);
+      onNavigate(next.kind === "project" ? next.slug : undefined, visit);
       setDraft(null);
     },
     [idx, onNavigate],
@@ -478,7 +490,7 @@ export function IExploreApp({ onOpenFile, slug, onNavigate }: {
     if (!item) return;
     setDraft(null);
     setIdx(index);
-    onNavigate(item.kind === "project" ? item.slug : undefined);
+    onNavigate(item.page.kind === "project" ? item.page.slug : undefined, item.id);
   };
   const back = () => visit(idx - 1);
   const fwd = () => visit(idx + 1);

@@ -151,13 +151,16 @@ export function XpDesktop({ initial = "welcome" }: { initial?: XpInitial }) {
   const small = stage.w < 800 || stage.h < 500;
 
   const launch = useCallback(
-    (app: XpAppId, path?: string) => {
+    (app: XpAppId, path?: string, ieVisit?: string) => {
       const win = makeWindow(app, path, ++zRef.current, windows.length, small);
+      // A launch is a navigation request. Taskbar focus leaves the visit intact.
+      if (app === "iexplore") win.ieVisit = ieVisit ?? win.id;
       setWindows((prev) => {
         const found = prev.find((w) => w.app === app && (app !== "notepad" || w.path === win.path));
         if (!found) return [...prev, win];
         return prev.map((w) => w === found ? {
           ...w, minimized: false, z: win.z,
+          ieVisit: win.ieVisit,
           path: app === "iexplore" ? path : path ?? w.path,
         } : w);
       });
@@ -177,6 +180,8 @@ export function XpDesktop({ initial = "welcome" }: { initial?: XpInitial }) {
   // Treat browser history as a series of destinations, not serialized desktops.
   const { search, title } = describeDestination(active);
   const previous = useRef(search);
+  const initialVisit = useRef(active?.app === "iexplore" ? active.id : undefined);
+  const ieVisit = active?.app === "iexplore" ? active.ieVisit ?? active.id : undefined;
   useEffect(() => {
     document.title = title;
     if (previous.current === search) return;
@@ -184,11 +189,11 @@ export function XpDesktop({ initial = "welcome" }: { initial?: XpInitial }) {
     const params = new URLSearchParams(location.search);
     for (const key of ["view", "project", "app", "file"]) params.delete(key);
     new URLSearchParams(search).forEach((value, key) => params.set(key, value));
-    window.history.pushState(null, "", `?${params}`);
-  }, [search, title]);
+    window.history.pushState(ieVisit ? { ieVisit } : null, "", `?${params}`);
+  }, [search, title, ieVisit]);
 
   useEffect(() => {
-    const restore = () => {
+    const restore = (event: PopStateEvent) => {
       setStartOpen(false);
       if (new URLSearchParams(location.search).get("view") === "desktop") {
         previous.current = describeDestination().search;
@@ -199,14 +204,14 @@ export function XpDesktop({ initial = "welcome" }: { initial?: XpInitial }) {
         ? { app: "editor" as const, path: defaultOpen() }
         : { app: "notepad" as const, path: defaultOpen() });
       previous.current = describeDestination(dest).search;
-      launch(dest.app, dest.path);
+      launch(dest.app, dest.path, event.state?.ieVisit ?? initialVisit.current);
     };
     window.addEventListener("popstate", restore);
     return () => window.removeEventListener("popstate", restore);
   }, [initial, launch]);
 
-  const navigate = useCallback((id: string, path?: string) => {
-    setWindows((prev) => prev.map((w) => w.id === id ? { ...w, path } : w));
+  const navigate = useCallback((id: string, path?: string, ieVisit?: string) => {
+    setWindows((prev) => prev.map((w) => w.id === id ? { ...w, path, ieVisit } : w));
   }, []);
 
   const dismiss = useCallback(() => {
@@ -398,7 +403,14 @@ export function XpDesktop({ initial = "welcome" }: { initial?: XpInitial }) {
               <LogViewApp path={w.path ?? defaultOpen()} onOpenFile={openFile} />
             ) : null}
             {w.app === "notepad" && docKind === "shell" ? <ContactApp /> : null}
-            {w.app === "iexplore" ? <IExploreApp slug={w.path} onNavigate={(slug) => navigate(w.id, slug)} onOpenFile={openFile} /> : null}
+            {w.app === "iexplore" && (
+              <IExploreApp
+                visitId={w.ieVisit ?? w.id}
+                slug={w.path}
+                onNavigate={(slug, visit) => navigate(w.id, slug, visit)}
+                onOpenFile={openFile}
+              />
+            )}
             {w.app === "camera" ? <CameraApp /> : null}
           </WindowFrame>
           );

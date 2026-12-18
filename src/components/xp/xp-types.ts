@@ -13,6 +13,8 @@ export type XpWindow = {
   title: string;
   /** Virtual filesystem path for documents and Editor, or project slug for IE. */
   path?: string;
+  /** Distinguishes repeated IE visits to the same destination. */
+  ieVisit?: string;
   x: number;
   y: number;
   w: number;

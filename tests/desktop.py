@@ -89,6 +89,64 @@ def responsive(browser, w, h):
     print("Passed", w, h, flush=True)
 
 
+def internet_explorer(browser):
+    p = page(browser)
+    visit(p, "?view=projects")
+    address = p.get_by_label("Address", exact=True)
+    listing = p.get_by_role("heading", name="Featured projects")
+    home = "http://fadlan.portfolio/projects"
+    invalid = home + "/nonexistent"
+
+    def go(path):
+        address.fill(home + path)
+        address.press("Enter")
+
+    def toolbar(label):
+        p.locator(".xp-ie__toolbar").get_by_role("button", name=label, exact=True).click()
+
+    go("/nonexistent")
+    error = p.get_by_role("heading", name="The page cannot be displayed")
+    expect(error).to_be_visible()
+    # Ordinary activation should retain even the simulated error page.
+    p.locator(".xp-tbtn").first.click()
+    p.locator(".xp-task").click()
+    expect(address).to_have_value(invalid)
+    p.get_by_label("Open Internet Explorer — Projects", exact=True).click()
+    expect(listing).to_be_visible()
+    expect(address).to_have_value(home)
+    expect(p).to_have_url(BASE + "/?view=projects")
+    toolbar("Back")
+    expect(error).to_be_visible()
+    toolbar("Forward")
+    expect(listing).to_be_visible()
+    toolbar("Refresh")
+    expect(listing).to_be_visible()
+
+    # Browser Back must select the second NimeList visit, with its own IE neighbours.
+    for slug in ["nimelist", "jira-wanna-be", "nimelist", "a-gift"]:
+        go("/" + slug)
+        expect(p).to_have_url(BASE + "/?app=iexplore&project=" + slug)
+    p.go_back()
+    expect(address).to_have_value(home + "/nimelist")
+    p.go_forward()
+    expect(address).to_have_value(home + "/a-gift")
+    p.go_back()
+    toolbar("Back")
+    expect(address).to_have_value(home + "/jira-wanna-be")
+    toolbar("Forward")
+    expect(address).to_have_value(home + "/nimelist")
+    toolbar("Home")
+    expect(listing).to_be_visible()
+    visit(p, "?app=iexplore&project=nimelist")
+    expect(address).to_have_value(home + "/nimelist")
+    p.reload()
+    expect(address).to_have_value(home + "/nimelist")
+    toolbar("Back")
+    expect(listing).to_be_visible()
+    p.close()
+    print("Internet Explorer history passed", flush=True)
+
+
 def exercise(browser):
     p = page(browser, motion="no-preference")
     visit(p)
@@ -220,6 +278,7 @@ with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path=shutil.which("chromium"),
                                  args=["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"])
     try:
+        internet_explorer(browser)
         exercise(browser)
         for size in SIZES:
             responsive(browser, *size)
