@@ -274,6 +274,137 @@ def camera_lifecycle(browser):
     print("Camera denial, retry, facing modes and stream cleanup passed", flush=True)
 
 
+def paint_tools(browser):
+    p = page(browser, 960, 820)
+    visit(p, "?app=camera")
+
+    def button(name):
+        return p.get_by_role("button", name=name, exact=True)
+
+    def tool(name):
+        button(name).tap()
+        expect(button(name)).to_have_attribute("aria-pressed", "true")
+
+    button("Paint mode").tap()
+    canvas = p.locator(".xp-paint__draw")
+
+    def drag():
+        rect = canvas.bounding_box()
+        x, y = rect["x"] + 50, rect["y"] + 100
+        p.mouse.move(x, y)
+        p.mouse.down()
+        p.mouse.move(x + 160, y + 160, steps=8)
+        p.mouse.up()
+
+    def pixel(x, y):
+        return canvas.evaluate("""(c, [x,y]) =>
+          Array.from(c.getContext('2d').getImageData(x,y,1,1).data)""", [x, y])
+
+    def ink():
+        return canvas.evaluate("""c => {
+          const data = c.getContext('2d').getImageData(0,0,c.width,c.height).data;
+          let count = 0;
+          for (let i = 3; i < data.length; i += 4) if (data[i]) count++;
+          return count;
+        }""")
+
+    # Off is a waiting screen. It should neither draw nor block camera controls.
+    drag()
+    assert ink() == 0
+    expect(button("Capture")).to_be_disabled()
+    button("Turn on camera").tap()
+    p.wait_for_function("document.querySelector('.xp-paint video')?.videoWidth > 0")
+    video = p.locator(".xp-paint video")
+    button("Pencil").focus()
+    p.keyboard.press("m")
+    expect(video).to_have_attribute("title", "Mirror is off — double-click for selfie view")
+    button("Toggle mirror").tap()
+    expect(video).to_have_attribute("title", "Mirror is on — double-click for true view")
+
+    red = [237, 28, 36, 255]
+    button("Use #ED1C24 as foreground color").tap()
+    tool("Pencil")
+    drag()
+    pencil = ink()
+    assert pencil > 100
+    button("Clear").tap()
+    tool("Brush")
+    drag()
+    assert ink() > pencil and pixel(130, 180) == red
+    tool("Eraser")
+    drag()
+    assert pixel(130, 180)[3] == 0
+    button("Clear").tap()
+    tool("Airbrush")
+    drag()
+    assert ink() > 0
+    for shape in ["Line", "Ellipse", "Rounded Rectangle", "Rectangle"]:
+        button("Clear").tap()
+        tool(shape)
+        drag()
+        assert ink() > 0, shape
+        if shape == "Line":
+            assert pixel(130, 180) == red
+        else:
+            assert pixel(130, 100) == red and pixel(130, 180)[3] == 0, shape
+            assert (pixel(50, 100) == red) == (shape == "Rectangle"), shape
+
+    tool("Fill With Color")
+    button("Use #FFFFFF as foreground color").tap()
+    canvas.tap(position={"x": 130, "y": 180})
+    assert pixel(130, 180) == [255] * 4 and pixel(10, 10)[3] == 0
+    tool("Pick Color")
+    canvas.tap(position={"x": 130, "y": 100})
+    expect(p.locator(".xp-paint__colorbox")).to_have_attribute(
+        "aria-label", "Foreground #ed1c24, background #FFFFFF")
+    button("Clear").tap()
+    tool("Magnifier")
+    assert video.evaluate("el => el.classList.contains('is-zoom')")
+    drag()
+    assert ink() == 0
+    tool("Fill With Color")
+    button("Use #FFFFFF as foreground color").tap()
+    canvas.tap()
+    assert ink() == canvas.evaluate("c => c.width * c.height")
+    button("Camera mode").tap()
+    button("Paint mode").tap()
+    p.wait_for_function("""() => {
+      const c = document.querySelector('.xp-paint__draw');
+      return c.getContext('2d').getImageData(0,0,1,1).data[3] === 255 &&
+        document.querySelector('.xp-paint video')?.videoWidth > 0;
+    }""")
+    tool("Text")
+    button("Use #ED1C24 as foreground color").tap()
+    p.get_by_label("Caption", exact=True).fill("Paint QA")
+    button("Bold").tap()
+    expect(p.locator(".xp-paint__caption")).to_have_text("Paint QA")
+    button("Capture").tap()
+    shot = p.locator(".xp-cam__shot img")
+    expect(shot).to_have_count(1)
+    # Decode the captured PNG itself. The white canvas, dark caption bar and
+    # red text must all survive compositing over the synthetic video stream.
+    assert shot.evaluate("""async img => {
+      await img.decode();
+      const c = document.createElement("canvas");
+      c.width = img.naturalWidth;
+      c.height = img.naturalHeight;
+      const ctx = c.getContext('2d');
+      ctx.drawImage(img, 0, 0);
+      const [r,g,b] = ctx.getImageData(10,10,1,1).data;
+      const row = ctx.getImageData(0,c.height-40,c.width,40).data;
+      let text = 0, bar = 0;
+      for (let i = 0; i < row.length; i += 4) {
+        if (row[i] > 200 && row[i+1] < 65 && row[i+2] < 65) text++;
+        if (row[i] < 140 && row[i] === row[i+1]) bar++;
+      }
+      return img.src.startsWith('data:image/png') && r+g+b === 765 && text > 20 && bar > 500;
+    }""")
+    button("Delete").tap()
+    expect(shot).to_have_count(0)
+    p.close()
+    print("All 12 Paint tools, mirror, mode switching and PNG caption passed", flush=True)
+
+
 def exercise(browser):
     p = page(browser, motion="no-preference")
     visit(p)
@@ -409,6 +540,7 @@ with sync_playwright() as pw:
         document_instances(browser)
         start_shortcuts(browser)
         camera_lifecycle(browser)
+        paint_tools(browser)
         exercise(browser)
         for size in SIZES:
             responsive(browser, *size)

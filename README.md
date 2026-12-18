@@ -59,6 +59,10 @@ Edit `src/lib/content.ts` to update shared career records, skills and projects. 
 
 No project screenshots or demo videos were supplied. To add approved media, place sanitized screenshots under `public/projects/<slug>/`. Set `screenshots` on the project to an array of objects with `src` (starting with `/projects/`), `alt`, `width` and `height`. The first image becomes the listing cover. Set `video` to an approved demonstration URL. The PLC diagram is rendered from text in `src/components/project-study.tsx`. Keep patient data, internal addresses and private repository links out of public files.
 
+### Camera and Paint
+
+Paint adds a transparent drawing layer to the live camera preview. The white page shown while the camera is off is a waiting screen. Turn on the camera to draw or capture. The color picker samples painted pixels. Switching between Camera and Paint keeps the drawing. Capture combines the video, drawing and caption into a PNG. Save any photos you want to keep before minimizing or closing Camera, which releases the stream and clears the in-memory session.
+
 ### Verification
 
 With Node.js 22 or 24 and npm installed, run these commands from the repository root.

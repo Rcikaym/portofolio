@@ -1465,6 +1465,10 @@ img[src*="terminal.png"] {
   background: linear-gradient(180deg, #cde0ff, #a8c8f8);
   box-shadow: inset 1px 1px 2px rgba(0, 0, 0, 0.35);
 }
+.xp-paint__draw:not(.is-live) {
+  /* Leave the camera start and retry buttons underneath clickable. */
+  pointer-events: none;
+}
 .xp-paint__draw.is-live {
   cursor: crosshair;
 }

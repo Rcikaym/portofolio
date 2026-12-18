@@ -33,7 +33,7 @@ const PAINT_TOOLS: PaintTool[] = [
   { id: "airbrush", label: "Airbrush", hint: "Draws with an airbrush.", Icon: SprayCan },
   { id: "eraser", label: "Eraser", hint: "Erases back to the live picture.", Icon: Eraser },
   { id: "fill", label: "Fill With Color", hint: "Fills an enclosed area with color.", Icon: PaintBucket },
-  { id: "picker", label: "Pick Color", hint: "Picks a color from the live picture.", Icon: Pipette },
+  { id: "picker", label: "Pick Color", hint: "Picks a color from the drawing layer.", Icon: Pipette },
   { id: "magnifier", label: "Magnifier", hint: "Zooms the live picture in and out.", Icon: ZoomIn },
   { id: "text", label: "Text", hint: "Adds a caption, burned into captures.", Icon: Type },
   { id: "line", label: "Line", hint: "Draws a straight line.", Icon: Minus },
@@ -278,7 +278,10 @@ export function CameraApp() {
     const snap = snapRef.current;
     if (!node || !snap || snap.width < 2) return;
     const fit = fitDrawCanvas(node);
-    fit?.ctx.drawImage(snap, 0, 0, fit.w, fit.h);
+    if (!fit) return;
+    // Replace the last preview, including pixels that were transparent.
+    fit.ctx.clearRect(0, 0, fit.w, fit.h);
+    fit.ctx.drawImage(snap, 0, 0, fit.w, fit.h);
   };
 
   const paintStroke = (
@@ -371,18 +374,27 @@ export function CameraApp() {
     if (Math.abs(tr - fr) <= tol && Math.abs(tg - fgC) <= tol && Math.abs(tb - fb) <= tol && ta > 200) {
       return;
     }
-    const stack: Array<[number, number]> = [[sx, sy]];
-    let guard = bw * bh;
-    while (stack.length > 0 && guard-- > 0) {
-      const [x, y] = stack.pop() as [number, number];
-      if (x < 0 || y < 0 || x >= bw || y >= bh) continue;
-      const i = at(x, y);
-      if (!isTarget(i)) continue;
+    // Mark pixels when queued. Each pixel is visited at most once, even
+    // when several neighbours lead to it on a large transparent canvas.
+    const stack = new Uint32Array(bw * bh);
+    let size = 0;
+    const enqueue = (i: number) => {
+      if (!isTarget(i)) return;
       d[i] = fr;
       d[i + 1] = fgC;
       d[i + 2] = fb;
       d[i + 3] = 255;
-      stack.push([x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]);
+      stack[size++] = i;
+    };
+    enqueue(si);
+    const stride = bw * 4;
+    while (size > 0) {
+      const i = stack[--size];
+      const column = i % stride;
+      if (column > 0) enqueue(i - 4);
+      if (column + 4 < stride) enqueue(i + 4);
+      if (i >= stride) enqueue(i - stride);
+      if (i + stride < d.length) enqueue(i + stride);
     }
     ctx.putImageData(img, 0, 0);
   };
@@ -402,7 +414,7 @@ export function CameraApp() {
   };
 
   const onDrawDown = (e: PaintPointerEvent<HTMLCanvasElement>) => {
-    if (!live || e.button !== 0) return;
+    if (!live || e.button !== 0 || tool === "text" || tool === "magnifier") return;
     e.preventDefault();
     const node = drawRef.current;
     if (!node) return;
@@ -645,7 +657,9 @@ export function CameraApp() {
               ref={drawAttach}
               className={live ? "xp-paint__draw is-live" : "xp-paint__draw"}
               role="img"
-              aria-label={`Drawing layer. ${activeTool.label} selected. Drag to draw.`}
+              aria-label={live
+                ? `Drawing layer. ${activeTool.label} selected. ${activeTool.hint}`
+                : "Drawing layer. Turn on the camera to draw."}
               onPointerDown={onDrawDown}
               onPointerMove={(e) => {
                 const r = e.currentTarget.getBoundingClientRect();
