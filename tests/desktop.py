@@ -1,6 +1,7 @@
 """Optional browser checks. Run against npm start with Python Playwright and Chromium."""
 import os
 import shutil
+import subprocess
 from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
 
@@ -405,6 +406,36 @@ def paint_tools(browser):
     print("All 12 Paint tools, mirror, mode switching and PNG caption passed", flush=True)
 
 
+def career_print(browser):
+    p = page(browser)
+    visit(p)
+    p.locator(".career-open").click()
+    expect(p.locator(".xp-win")).to_have_count(2)
+    expect(p.get_by_role("button", name="Print overview")).to_be_visible()
+    p.emulate_media(media="print")
+    for selector in [".xp-win:not(.is-active)", ".xp-taskbar", ".career-tools", ".is-active .xp-titlebar"]:
+        expect(p.locator(selector)).to_be_hidden()
+    expect(p.locator(".career h2")).to_have_count(4)
+    assert p.locator(".career").evaluate("el => el.scrollHeight <= el.clientHeight + 1")
+    data = p.pdf(format="A4")
+    assert data.startswith(b"%PDF-") and data.rstrip().endswith(b"%%EOF")
+    if OUTPUT:
+        Path(OUTPUT, "print-check.pdf").write_bytes(data)
+    # The print layout and PDF are always checked. Where Poppler is available,
+    # also verify text across page breaks, including the last credential.
+    if shutil.which("pdftotext"):
+        result = subprocess.run(["pdftotext", "-", "-"], input=data, capture_output=True, check=True)
+        text = " ".join(result.stdout.decode().split())
+        for content in ["Fadlan Hamsyari Priyanto", "Work experience", "Featured projects",
+                        "Technical skills", "Education, certifications and achievements",
+                        "TOEIC Listening & Reading", "855/990"]:
+            assert content in text, content
+        for chrome in ["Quick navigation", "README.rtf", "Print overview", "Back to desktop"]:
+            assert chrome not in text, chrome
+    p.close()
+    print("Career Overview print layout and A4 PDF passed", flush=True)
+
+
 def exercise(browser):
     p = page(browser, motion="no-preference")
     visit(p)
@@ -516,8 +547,6 @@ def exercise(browser):
     expect(active.locator("[data-anchor='readme']")).to_be_visible()
     visit(p, "?view=recruiter")
     expect(p.locator(".xp-boot")).to_have_count(0)
-    if OUTPUT:
-        p.pdf(path=Path(OUTPUT) / "print-check.pdf", format="A4")
     active.get_by_text("Back to desktop").click()
     expect(active).to_have_count(0)
     p.get_by_label("Open Career Overview").click()
@@ -541,6 +570,7 @@ with sync_playwright() as pw:
         start_shortcuts(browser)
         camera_lifecycle(browser)
         paint_tools(browser)
+        career_print(browser)
         exercise(browser)
         for size in SIZES:
             responsive(browser, *size)
