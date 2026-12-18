@@ -189,6 +189,38 @@ def document_instances(browser):
     print("Simultaneous document and outline checks passed", flush=True)
 
 
+def start_shortcuts(browser):
+    p = page(browser, 375, 812)
+    visit(p, "?view=desktop")
+    menu = p.locator(".xp-startmenu")
+    start = p.locator(".xp-start")
+
+    def shortcut(name):
+        start.tap()
+        menu.get_by_role("button", name=name).tap()
+
+    shortcut("Search")
+    search = p.get_by_label("Search this workspace")
+    expect(search).to_be_focused()
+    search.fill("NimeList")
+    p.locator(".ide-hit").filter(has_text="nimelist.md").first.tap()
+    expect(p.locator(".ide-canvas [data-anchor='project-nimelist']")).to_be_visible()
+    p.get_by_label("Minimize Editor", exact=False).tap()
+    shortcut("Search")
+    expect(search).to_be_focused()
+    expect(search).to_have_value("NimeList")
+    p.keyboard.press("Escape")
+    expect(p.get_by_role("tab", name="nimelist.md")).to_have_attribute("aria-selected", "true")
+    shortcut("Control Panel")
+    expect(p.locator(".is-active .xp-contact__head")).to_be_visible()
+    shortcut("Help and Support")
+    expect(p.locator(".is-active [data-anchor='about']")).to_be_visible()
+    shortcut("Log Off")
+    expect(p.locator(".is-active [data-anchor='readme']")).to_be_visible()
+    p.close()
+    print("Start shortcuts and touch search passed", flush=True)
+
+
 def exercise(browser):
     p = page(browser, motion="no-preference")
     visit(p)
@@ -322,6 +354,7 @@ with sync_playwright() as pw:
     try:
         internet_explorer(browser)
         document_instances(browser)
+        start_shortcuts(browser)
         exercise(browser)
         for size in SIZES:
             responsive(browser, *size)

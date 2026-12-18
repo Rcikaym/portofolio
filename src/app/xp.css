@@ -2317,3 +2317,6 @@ img[src*="terminal.png"] {
 }
 .xp-boot__skip { bottom: max(4px, 11% - 44px); }
 .xp-boot__skip:focus-visible { outline: 2px solid white; }
+
+.xp-startmenu__list--places .xp-startmenu__sub,
+.xp-startmenu__foot .xp-startmenu__sub { opacity: 1; }

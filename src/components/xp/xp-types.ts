@@ -15,6 +15,7 @@ export type XpWindow = {
   path?: string;
   /** Distinguishes repeated IE visits to the same destination. */
   ieVisit?: string;
+  searchRequest?: number;
   x: number;
   y: number;
   w: number;

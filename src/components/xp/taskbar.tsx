@@ -13,7 +13,7 @@ type Props = {
   startOpen: boolean;
   onToggleStart: () => void;
   onFocus: (id: string) => void;
-  onLaunch: (app: XpAppId, path?: string) => void;
+  onLaunch: (app: XpAppId, path?: string, options?: { search?: boolean }) => void;
   onCloseStart: () => void;
   onShowChooser: () => void;
   onPowerOff: () => void;
@@ -32,13 +32,13 @@ const START_PROGRAMS: { app: XpAppId; title: string; sub: string; icon: XpIconKe
   { app: "camera", title: "Camera", sub: "webcam snapshots", icon: "camera" },
 ];
 
-const START_PLACES: { label: string; icon: XpIconKey; app: XpAppId; path?: string }[] = [
+const START_PLACES: { label: string; sub?: string; search?: boolean; icon: XpIconKey; app: XpAppId; path?: string }[] = [
   { label: "My Documents", icon: "folderClosed", app: "notepad", path: "~/fadlan/README.md" },
   { label: "My Computer", icon: "myComputer", app: "explorer" },
   { label: "My Network Places", icon: "network", app: "iexplore" },
-  { label: "Control Panel", icon: "control", app: "notepad", path: "~/fadlan/contact.sh" },
-  { label: "Help and Support", icon: "help", app: "notepad", path: "~/fadlan/about.md" },
-  { label: "Search", icon: "editor", app: "editor" },
+  { label: "Control Panel", sub: "Contacts", icon: "control", app: "notepad", path: "~/fadlan/contact.sh" },
+  { label: "Help and Support", sub: "About Me", icon: "help", app: "notepad", path: "~/fadlan/about.md" },
+  { label: "Search", sub: "Editor files", search: true, icon: "editor", app: "editor" },
   { label: "Run...", icon: "run", app: "terminal" },
 ];
 
@@ -124,12 +124,15 @@ export function Taskbar({
                   <button
                     type="button"
                     onClick={() => {
-                      onLaunch(p.app, p.path);
+                      onLaunch(p.app, p.path, { search: p.search });
                       onCloseStart();
                     }}
                   >
                     <Image unoptimized src={xpIcon(p.icon)} alt="" width={24} height={24} draggable={false} />
-                    {p.label}
+                    <span>
+                      {p.label}
+                      {p.sub && <span className="xp-startmenu__sub">{p.sub}</span>}
+                    </span>
                   </button>
                 </li>
               ))}
@@ -138,7 +141,7 @@ export function Taskbar({
           <div className="xp-startmenu__foot">
             <button type="button" onClick={onShowChooser}>
               <span className="xp-startmenu__power" aria-hidden="true" style={{ background: "#e8a33d" }}>◉</span>
-              Log Off
+              <span>Log Off<span className="xp-startmenu__sub">Open README</span></span>
             </button>
             <button type="button" onClick={onPowerOff}>
               <span className="xp-startmenu__power" aria-hidden="true" style={{ background: "#d64f1e" }}>⏻</span>

@@ -57,9 +57,10 @@ const PANEL_ICONS: Record<IdePanel, typeof Folder> = {
 };
 
 export function IdeWorkspace({
-  onChangeSession, file, onNavigate,
+  onChangeSession, file, onNavigate, searchRequest,
 }: {
   file?: string;
+  searchRequest?: number;
   onNavigate?: (path: string) => void;
   onChangeSession?: () => void;
 }) {
@@ -102,6 +103,18 @@ export function IdeWorkspace({
   const titleRef = useRef<HTMLElement>(null);
 
   const searchFieldId = useId();
+  const searchField = useRef<HTMLInputElement>(null);
+  const [handledSearch, setHandledSearch] = useState<number>();
+  // Start > Search also works when the Editor is minimized or already open.
+  if (searchRequest && searchRequest !== handledSearch) {
+    setHandledSearch(searchRequest);
+    setPanel("search");
+    setSidebarOpen(true);
+    setMenu(null);
+  }
+  useEffect(() => {
+    if (searchRequest) searchField.current?.focus();
+  }, [searchRequest]);
   useEffect(() => {
     if (drawer && panel !== "search") {
       root.current?.querySelector<HTMLButtonElement>(".ide-side__collapse")?.focus();
@@ -559,6 +572,7 @@ export function IdeWorkspace({
               </label>
               <Input
                 autoFocus
+                ref={searchField}
                 id={searchFieldId}
                 value={searchQ}
                 placeholder="Search ~/fadlan"

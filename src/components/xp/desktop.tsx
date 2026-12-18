@@ -151,16 +151,18 @@ export function XpDesktop({ initial = "welcome" }: { initial?: XpInitial }) {
   const small = stage.w < 800 || stage.h < 500;
 
   const launch = useCallback(
-    (app: XpAppId, path?: string, ieVisit?: string) => {
+    (app: XpAppId, path?: string, options?: { ieVisit?: string; search?: boolean }) => {
       const win = makeWindow(app, path, ++zRef.current, windows.length, small);
       // A launch is a navigation request. Taskbar focus leaves the visit intact.
-      if (app === "iexplore") win.ieVisit = ieVisit ?? win.id;
+      if (app === "iexplore") win.ieVisit = options?.ieVisit ?? win.id;
+      if (app === "editor" && options?.search) win.searchRequest = win.z;
       setWindows((prev) => {
         const found = prev.find((w) => w.app === app && (app !== "notepad" || w.path === win.path));
         if (!found) return [...prev, win];
         return prev.map((w) => w === found ? {
           ...w, minimized: false, z: win.z,
           ieVisit: win.ieVisit,
+          searchRequest: win.searchRequest,
           path: app === "iexplore" ? path : path ?? w.path,
         } : w);
       });
@@ -204,7 +206,7 @@ export function XpDesktop({ initial = "welcome" }: { initial?: XpInitial }) {
         ? { app: "editor" as const, path: defaultOpen() }
         : { app: "notepad" as const, path: defaultOpen() });
       previous.current = describeDestination(dest).search;
-      launch(dest.app, dest.path, event.state?.ieVisit ?? initialVisit.current);
+      launch(dest.app, dest.path, { ieVisit: event.state?.ieVisit ?? initialVisit.current });
     };
     window.addEventListener("popstate", restore);
     return () => window.removeEventListener("popstate", restore);
@@ -390,7 +392,11 @@ export function XpDesktop({ initial = "welcome" }: { initial?: XpInitial }) {
             {w.app === "terminal" ? <TerminalApp onOpenFile={openFile} /> : null}
             {w.app === "editor" ? (
               <div style={{ height: "100%", minHeight: 0 }}>
-                <IdeWorkspace file={w.path} onNavigate={(path) => navigate(w.id, path)} />
+                <IdeWorkspace
+                  file={w.path}
+                  searchRequest={w.searchRequest}
+                  onNavigate={(path) => navigate(w.id, path)}
+                />
               </div>
             ) : null}
             {w.app === "explorer" ? (
