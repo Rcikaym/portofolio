@@ -221,6 +221,59 @@ def start_shortcuts(browser):
     print("Start shortcuts and touch search passed", flush=True)
 
 
+def camera_lifecycle(browser):
+    p = page(browser, 751, 854)
+    # Keep references to Chromium's actual synthetic tracks after React unmounts
+    # the video. The first request models a denial without a real permission UI.
+    p.add_init_script("""(() => {
+      const media = navigator.mediaDevices;
+      const acquire = media.getUserMedia.bind(media);
+      window.requests = [];
+      window.tracks = [];
+      media.getUserMedia = async constraints => {
+        requests.push(constraints.video.facingMode);
+        if (requests.length === 1) throw new DOMException("Denied", "NotAllowedError");
+        const stream = await acquire(constraints);
+        tracks.push(stream.getVideoTracks()[0]);
+        return stream;
+      };
+    })()""")
+    visit(p, "?app=camera")
+    turn_on = p.get_by_role("button", name="Turn on camera")
+    capture = p.get_by_role("button", name="Capture", exact=True)
+
+    def check_stream(index, mode):
+        p.wait_for_function("""i => {
+          const video = document.querySelector('video');
+          return tracks[i]?.readyState === 'live' && video?.videoWidth > 0 &&
+            video.srcObject?.getVideoTracks()[0] === tracks[i];
+        }""", arg=index)
+        assert p.evaluate("requests.at(-1)") == mode
+        assert p.evaluate("tracks.slice(0,-1).every(t => t.readyState === 'ended')")
+
+    turn_on.tap()
+    expect(p.get_by_text("Camera blocked")).to_be_visible()
+    expect(capture).to_be_disabled()
+    p.get_by_role("button", name="Try again").tap()
+    check_stream(0, "user")
+    p.get_by_role("button", name="Switch camera").tap()
+    check_stream(1, "environment")
+    p.get_by_role("button", name="Paint mode").tap()
+    p.get_by_role("button", name="Switch", exact=True).tap()
+    check_stream(2, "user")
+    p.get_by_label("Minimize Camera", exact=True).tap()
+    p.wait_for_function("tracks[2].readyState === 'ended'")
+    p.locator(".xp-task").tap()
+    expect(turn_on).to_be_visible()
+    expect(capture).to_be_disabled()
+    turn_on.tap()
+    check_stream(3, "user")
+    p.get_by_label("Close Camera", exact=True).tap()
+    p.wait_for_function("tracks.length === 4 && tracks.every(t => t.readyState === 'ended')")
+    p.close()
+    print("Camera denial, retry, facing modes and stream cleanup passed", flush=True)
+
+
 def exercise(browser):
     p = page(browser, motion="no-preference")
     visit(p)
@@ -355,6 +408,7 @@ with sync_playwright() as pw:
         internet_explorer(browser)
         document_instances(browser)
         start_shortcuts(browser)
+        camera_lifecycle(browser)
         exercise(browser)
         for size in SIZES:
             responsive(browser, *size)
