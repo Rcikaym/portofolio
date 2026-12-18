@@ -49,6 +49,8 @@ export function docTitleForPath(path: string): string {
 /** Icon for any open window (document windows resolve by file type). */
 export function windowIconKey(win: XpWindow): XpIconKey {
   switch (win.app) {
+    case "career":
+      return "about";
     case "explorer":
       return "myComputer";
     case "terminal":

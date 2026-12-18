@@ -5,8 +5,12 @@ export const profile = {
   user: "fadlan",
   host: "rcikaym",
   home: "~/fadlan",
-  role: "Junior software engineer",
+  role: "Software Engineer",
+  headline: "Software Engineer | Full-Stack Development & Industrial Automation",
+  summary: "I build web apps, backend systems, and industrial automation software. My work includes a patient portal and a manufacturing execution system.",
+  availability: "Open to full-time and freelance opportunities",
   location: "Bekasi, Indonesia",
+  url: "https://porto-fadlan.vercel.app",
   email: "fdlnh12@gmail.com",
   github: "https://github.com/Rcikaym",
   linkedin: "https://www.linkedin.com/in/fadlanhamsyari",
@@ -15,9 +19,10 @@ export const profile = {
 } as const;
 
 export const about = [
-  "I build web software and the automation around it — TypeScript and Python most days, Next.js / NestJS / PostgreSQL when it is a product, PowerShell and PLC talk when it is a workshop.",
-  "Software Engineering graduate of SMKN 1 Kota Bekasi (2025). Current work: freelance tech lead at PT Kenteng Songo Advistama, on zavora.life, a Laravel clinical patient portal. Earlier: a Manufacturing Execution System at CV. Mesin Ngebut Canggih, a Python diagnostic tool at Kemendikdasmen that cut manual hardware inspection by about 80%, and NimeList at PT Bangun Kreatif Abadi.",
-  "BNSP Junior Coder. 1st place, LKS Web Technology — Bekasi City, then the West Java provincial round. TOEIC 855/990. Open to full-time or freelance work in web, backend, or automation.",
+  profile.summary,
+  "I graduated in Software Engineering from SMKN 1 Kota Bekasi in 2025. I now lead development on the Zavora patient portal as a freelance engineer at PT Kenteng Songo Advistama. Earlier, I built a manufacturing execution system, automated hardware diagnostics and worked on NimeList.",
+  "I hold a BNSP Junior Coder certification and scored 855/990 on TOEIC Listening & Reading. I won the Bekasi City LKS Web Technology competition and represented Bekasi at the West Java provincial round.",
+  profile.availability + ".",
 ] as const;
 
 export type ProjectRepo = { label: string; url: string };
@@ -28,6 +33,20 @@ export type Project = {
   filename: string;
   name: string;
   blurb: string;
+  /** Lower numbers appear first on the desktop. */
+  featured?: number;
+  type?: string;
+  period?: string;
+  role?: string;
+  problem?: string;
+  solution?: string;
+  features?: string[];
+  implementation?: string[];
+  challenges?: string[];
+  outcome?: string;
+  screenshots?: { src: string; alt: string; width: number; height: number }[];
+  diagram?: "plc-edge";
+  video?: string;
   stack: string[];
   /** Primary public repo. Omitted for private client work. */
   repo?: string;
@@ -46,13 +65,21 @@ export const projects: Project[] = [
     id: "nimelist",
     slug: "nimelist",
     filename: "nimelist.md",
+    featured: 3,
     name: "NimeList",
-    blurb:
-      "Anime, series, and movie catalog. JWT auth, sessions, payment gateway, and 15+ REST endpoints. Next.js frontend; NestJS API on PostgreSQL.",
+    type: "Internship · PT Bangun Kreatif Abadi",
+    blurb: "A catalog for anime, series and movies with user accounts, persistent sessions and integrated payments.",
+    problem: "The catalog needed to support signed-in users and payments across a separate web interface and API.",
+    role: "Full-Stack Developer Intern, working with Akbar (github.com/akbarR1dho)",
+    solution: "I worked across the Next.js frontend and NestJS backend, connecting the catalog interface to REST endpoints backed by PostgreSQL.",
+    features: ["JWT authentication and session management", "Payment gateway integration"],
+    implementation: ["Worked on the PostgreSQL schema and NestJS REST API. Reviewed and merged code with my teammate."],
+    outcome: "Implemented account and payment functionality as part of an API with more than 15 REST endpoints.",
     stack: [
       "Next.js",
       "TypeScript",
       "NestJS",
+      "REST APIs",
       "PostgreSQL",
       "Tailwind CSS",
       "NextUI",
@@ -111,9 +138,18 @@ export const projects: Project[] = [
     id: "jira",
     slug: "jira-wanna-be",
     filename: "jira-wanna-be.md",
-    name: "jira-wanna-be",
-    blurb:
-      "Project and task board for a multi-discipline team. Kanban with dependency locks, role-aware actions, optimistic locking, and an audit trail. Next.js frontend; Hono API on PostgreSQL.",
+    featured: 4,
+    name: "Project & Task Management System",
+    type: "Full-stack assessment · NodeWave",
+    blurb: "A Kanban board that tracks task dependencies, shows actions by role and protects concurrent edits.",
+    problem: "A team working across disciplines needs to see blocked tasks, control who can act and avoid losing changes when two people edit the same task.",
+    role: "Full-stack developer for the NodeWave assessment",
+    solution: "I built a Kanban workflow with dependency locks and role-aware actions.",
+    implementation: [
+      "The Next.js frontend communicates with a separate Hono API using TanStack Query.",
+      "Prisma connects the API to PostgreSQL. Optimistic locking guards against conflicting updates.",
+    ],
+    outcome: "The board makes dependencies visible, prevents conflicting writes and provides an audit trail of changes.",
     stack: [
       "Next.js",
       "TypeScript",
@@ -136,7 +172,7 @@ export const projects: Project[] = [
     ],
     demo: "https://jira-wanna-be-frontend.vercel.app",
     language: "TypeScript",
-    note: "Fullstack assessment for NodeWave. Frontend and backend are separate repos.",
+    note: "Full-stack assessment for NodeWave. The frontend and backend have separate repositories. The live demo requires sign-in.",
   },
 ];
 
@@ -146,9 +182,25 @@ export const workProjects: Project[] = [
     id: "zavora",
     slug: "zavora",
     filename: "zavora.md",
-    name: "zavora.life, PT Kenteng Songo Advistama",
-    blurb:
-      "Laravel clinical patient portal. Redesigned the patient dashboard information architecture: a two-column view in place of the single-stream layout, a mobile-first bottom tab bar, and a consolidated secondary-tools hub, with a 1,400+ line clinical design-token system. Fixed a recurring Leaflet/CARTO map-resizing bug with ResizeObserver and requestAnimationFrame, kept third-party map tiles out of the PWA service worker cache, and hardened Docker Nginx/PHP upload limits for facility CSV imports. 400+ lines of PHPUnit regression tests for layout, viewport, and CSV import.",
+    featured: 1,
+    name: "Zavora — Clinical Patient Portal",
+    type: "Private client work · PT Kenteng Songo Advistama",
+    blurb: "I redesigned a clinical portal so patients could reach common tasks on a phone and see related information together on a larger screen.",
+    problem: "The dashboard placed everything in a single stream. Secondary tools competed with the information patients needed first.",
+    role: "Freelance Tech Lead & Full-Stack Software Engineer",
+    solution: "I reorganized the dashboard around patient tasks and created a common visual language for the clinical interface.",
+    features: [
+      "Two dashboard columns group related information on wider screens.",
+      "A bottom navigation bar keeps primary actions within reach on phones.",
+      "A single hub groups secondary tools.",
+    ],
+    implementation: [
+      "Defined reusable clinical design tokens for the Laravel interface.",
+      "Used ResizeObserver and requestAnimationFrame to resize the Leaflet/CARTO map when its container changed.",
+      "Excluded third-party map tiles from the PWA service worker cache.",
+      "Aligned Nginx and PHP upload limits in Docker for facility CSV imports.",
+    ],
+    outcome: "Resolved recurring map sizing and caching issues and improved CSV upload handling. Added PHPUnit regression coverage for layout, viewport changes and CSV imports.",
     stack: [
       "Laravel",
       "PHP",
@@ -167,12 +219,23 @@ export const workProjects: Project[] = [
     id: "plc-mes",
     slug: "plc-mes",
     filename: "plc-mes.md",
-    name: "PLC MES, CV. Mesin Ngebut Canggih",
-    blurb:
-      "A manufacturing execution system I built alone for a workshop client. Python reads Siemens S7-200 SMART PLCs over snap7; machine metrics go to TimescaleDB, and config lives in a separate event-sourced PostgreSQL store. Built for 20 to 200 machines and runs as a Docker stack on a Radxa E24C edge box.",
+    featured: 2,
+    name: "PLC Manufacturing Execution System",
+    type: "Private client work · CV. Mesin Ngebut Canggih",
+    blurb: "I built an edge system that collects machine readings from Siemens PLCs and keeps a separate history of configuration changes.",
+    problem: "The workshop needed time-stamped machine measurements and a way to trace configuration changes. These records serve different purposes and change at different rates.",
+    role: "Sole developer, from PLC communication through edge deployment",
+    solution: "I used Python and Snap7 to read Siemens S7-200 SMART controllers and separated the two storage workloads.",
+    implementation: [
+      "TimescaleDB stores machine metrics as time series.",
+      "A separate PostgreSQL store records configuration changes as events.",
+      "Docker packages the system for a Radxa E24C edge device.",
+    ],
+    outcome: "Delivered an edge system designed for approximately 20–200 machines. This range describes the design target. Actual deployment and benchmark counts are unreported.",
+    diagram: "plc-edge",
     stack: [
       "Python",
-      "snap7",
+      "Snap7",
       "Siemens S7-200 SMART",
       "PostgreSQL",
       "TimescaleDB",
@@ -184,56 +247,46 @@ export const workProjects: Project[] = [
   },
 ];
 
-export const skills = [
-  "TypeScript",
-  "JavaScript",
-  "Python",
-  "PHP",
-  "Go",
-  "SQL",
-  "Next.js",
-  "React",
-  "NestJS",
-  "FastAPI",
-  "Node.js",
-  "PostgreSQL",
-  "MySQL",
-  "TimescaleDB",
-  "Docker",
-  "REST APIs",
-  "PowerShell",
-  "PLC (Siemens S7 / snap7)",
-] as const;
+export const featuredProjects = [...workProjects, ...projects]
+  .filter((project) => project.featured)
+  .sort((a, b) => a.featured! - b.featured!);
+
+export const skillGroups = [
+  { title: "Frontend", items: ["TypeScript", "JavaScript", "React", "Next.js"] },
+  { title: "Backend", items: ["NestJS", "Laravel", "Node.js", "FastAPI", "REST APIs", "PHP", "Go"] },
+  { title: "Databases and infrastructure", items: ["PostgreSQL", "MySQL", "TimescaleDB", "SQL", "Docker"] },
+  { title: "Automation and industrial systems", items: ["Python", "PowerShell", "Siemens PLCs", "Snap7"] },
+];
+
+export const skills = skillGroups.flatMap((group) => group.items);
 
 export const experience = [
   {
     when: "2026",
-    title: "Tech lead & full-stack software engineer (freelance)",
+    title: "Tech Lead & Full-Stack Software Engineer (Freelance)",
     org: "PT Kenteng Songo Advistama · Aug 2026–Present",
-    detail:
-      "Freelance tech lead on zavora.life, a Laravel clinical patient portal. Redesigned the patient dashboard: a 1,400+ line clinical design-token system, a two-column view in place of the single-stream layout, a mobile-first bottom tab bar, and a consolidated secondary-tools hub. Fixed a recurring Leaflet/CARTO map-resizing bug with ResizeObserver and requestAnimationFrame, kept third-party map tiles out of the PWA service worker cache, and hardened Docker Nginx/PHP upload limits for facility CSV imports. 400+ lines of PHPUnit regression tests for layout, viewport, and CSV import.",
+    detail: "Led the redesign of Zavora, a Laravel patient portal. Reorganized the dashboard and mobile navigation around patient tasks and built a reusable clinical design system. Fixed recurring map and PWA caching issues, improved CSV imports and added regression tests.",
     workId: "zavora",
   },
   {
     when: "2026",
-    title: "Software engineer",
+    title: "Software Engineer",
     org: "CV. Mesin Ngebut Canggih (MNC) · Jun–Aug 2026",
-    detail:
-      "Sole developer on a Manufacturing Execution System: Siemens S7-200 SMART via snap7, dual PostgreSQL (TimescaleDB metrics + event-sourced config, sized for 20–200 machines), Docker stack on a Radxa E24C.",
+    detail: "Built a manufacturing execution system independently. Integrated Siemens PLCs with Python and Snap7, separated time-series metrics from event-sourced configuration and packaged the system with Docker for edge deployment. The design target was approximately 20–200 machines.",
+    workId: "plc-mes",
   },
   {
     when: "2025",
-    title: "IT support (part-time)",
+    title: "IT Support (Part-Time)",
     org: "Kemendikdasmen — Direktorat SMP · Jul 2025–Jul 2026",
-    detail:
-      "Python + PowerShell tool for system diagnostics and BIOS retrieval. Sequential diagnostic launcher for hardware checks. About 80% less time on manual inspection.",
+    detail: "Developed Python and PowerShell tools to run hardware diagnostics in sequence and retrieve BIOS information. Automating these checks reduced manual inspection time by approximately 80%.",
   },
   {
     when: "2024",
-    title: "Full-stack developer intern",
+    title: "Full-Stack Developer Intern",
     org: "PT Bangun Kreatif Abadi · Jul–Dec 2024",
-    detail:
-      "NimeList end-to-end: JWT auth, sessions, payment gateway, 15+ REST endpoints on NestJS, PostgreSQL schema, Next.js UI. Agile team, code review, merge conflicts.",
+    detail: "Built authentication, session management, payment integration and REST endpoints for NimeList with Next.js, NestJS and PostgreSQL. Worked with a teammate on code reviews, version control and merge conflicts.",
+    workId: "nimelist",
   },
 ] as const;
 
@@ -247,21 +300,21 @@ export const credentials = [
   },
   {
     when: "2025",
-    title: "Software Engineering (RPL)",
+    title: "Software Engineering graduate (RPL)",
     org: "SMKN 1 Kota Bekasi · Jul 2022–May 2025",
     detail:
       "Full-stack web and databases. Web Technologies LKS team, IT / coding club, BNSP student delegate.",
   },
   {
     when: "2024",
-    title: "Junior Coder — BNSP",
+    title: "BNSP Junior Coder certification",
     org: "Badan Nasional Sertifikasi Profesi · Dec 2024–Dec 2027",
     detail: "National occupational certification in software development.",
   },
   {
     when: "2024",
     title: "TOEIC Listening & Reading",
-    org: "855 / 990",
+    org: "855/990",
     detail: "English for technical and business contexts.",
   },
 ] as const;

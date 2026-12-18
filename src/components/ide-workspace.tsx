@@ -22,6 +22,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { FileTree } from "@/components/file-tree";
+import { useCopyEmail } from "./copy-email";
 import { FileView } from "@/components/file-view";
 import { HOME, fsEntries, profile } from "@/lib/content";
 import {
@@ -38,7 +39,6 @@ import {
 } from "@/lib/ide";
 import { defaultOpen, parseCommand, type ShellAction } from "@/lib/shell";
 
-type CopyState = "idle" | "loading" | "error" | "success";
 type MenuId = "file" | "view" | "go" | "help" | null;
 type PaletteKind = "file" | "command";
 type PaletteRow = {
@@ -57,48 +57,70 @@ const PANEL_ICONS: Record<IdePanel, typeof Folder> = {
 };
 
 export function IdeWorkspace({
-  onChangeSession,
+  onChangeSession, file, onNavigate, searchRequest,
 }: {
+  file?: string;
+  searchRequest?: number;
+  onNavigate?: (path: string) => void;
   onChangeSession?: () => void;
 }) {
   const [cwd, setCwd] = useState(HOME);
-  const [openPath, setOpenPath] = useState(defaultOpen());
+  const [localPath, setLocalPath] = useState(defaultOpen());
+  const openPath = file ?? localPath;
+  const setOpenPath = onNavigate ?? setLocalPath;
   const [tabs, setTabs] = useState<string[]>(() => [defaultOpen()]);
+  if (!tabs.includes(openPath)) setTabs([...tabs, openPath]);
   const [panel, setPanel] = useState<IdePanel>("files");
-  const [sidebarOpen, setSidebarOpen] = useState(() =>
-    typeof window === "undefined"
-      ? true
-      : !window.matchMedia("(max-width: 39.99rem)").matches,
-  );
+  const root = useRef<HTMLDivElement>(null);
+  const [compact, setCompact] = useState(true);
+  const [docked, setDocked] = useState(true);
+  const [drawer, setDrawer] = useState(false);
+  const sidebarOpen = compact ? drawer : docked;
+  const setSidebarOpen = compact ? setDrawer : setDocked;
+
+  // Read the layout chosen by CSS, including the XP window container query.
+  useEffect(() => {
+    const editor = root.current!;
+    const observer = new ResizeObserver(() => {
+      if (!editor.clientWidth) return;
+      const narrow = getComputedStyle(editor).getPropertyValue("--drawer").trim() === "1";
+      setCompact(narrow);
+      if (!narrow) setDrawer(false);
+    });
+    observer.observe(editor);
+    return () => observer.disconnect();
+  }, []);
   const [menu, setMenu] = useState<MenuId>(null);
-  const [helpOpen, setHelpOpen] = useState(false);
+  const help = useRef<HTMLDialogElement>(null);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [searchQ, setSearchQ] = useState("");
   const [active, setActive] = useState(0);
-  const [copied, setCopied] = useState(false);
-  const [copyState, setCopyState] = useState<CopyState>("idle");
-  const [jumpId, setJumpId] = useState<string | null>(null);
-  const paletteRef = useRef<HTMLDialogElement>(null);
+  const { copyEmail, copyState, copied } = useCopyEmail();
+
+  const [palette, setPalette] = useState<HTMLDialogElement | null>(null);
   const paletteInputRef = useRef<HTMLInputElement>(null);
   const titleRef = useRef<HTMLElement>(null);
-  const searchRef = useRef<HTMLInputElement>(null);
-  const searchFieldId = useId();
 
-  const copyEmail = useCallback(async (email: string = profile.email) => {
-    setCopyState("loading");
-    try {
-      await navigator.clipboard.writeText(email);
-      setCopied(true);
-      setCopyState("success");
-      window.setTimeout(() => {
-        setCopied(false);
-        setCopyState("idle");
-      }, 2500);
-    } catch {
-      setCopyState("error");
+  const searchFieldId = useId();
+  const searchField = useRef<HTMLInputElement>(null);
+  const [handledSearch, setHandledSearch] = useState<number>();
+  // Start > Search also works when the Editor is minimized or already open.
+  if (searchRequest && searchRequest !== handledSearch) {
+    setHandledSearch(searchRequest);
+    setPanel("search");
+    setSidebarOpen(true);
+    setMenu(null);
+  }
+  useEffect(() => {
+    if (searchRequest) searchField.current?.focus();
+  }, [searchRequest]);
+  useEffect(() => {
+    if (drawer && panel !== "search") {
+      root.current?.querySelector<HTMLButtonElement>(".ide-side__collapse")?.focus();
     }
-  }, []);
+  }, [drawer, panel]);
+
 
   const openFile = useCallback(
     (raw: string) => {
@@ -117,9 +139,7 @@ export function IdeWorkspace({
           setTabs((prev) =>
             prev.includes(action.path) ? prev : [...prev, action.path],
           );
-          if (window.matchMedia("(max-width: 39.99rem)").matches) {
-            setSidebarOpen(false);
-          }
+          setDrawer(false);
           continue;
         }
         if (action.type === "open") {
@@ -127,9 +147,7 @@ export function IdeWorkspace({
           setTabs((prev) =>
             prev.includes(action.path) ? prev : [...prev, action.path],
           );
-          if (window.matchMedia("(max-width: 39.99rem)").matches) {
-            setSidebarOpen(false);
-          }
+          setDrawer(false);
           continue;
         }
         if (action.type === "href") {
@@ -142,20 +160,17 @@ export function IdeWorkspace({
         }
       }
     },
-    [copyEmail, cwd],
+    [copyEmail, cwd, setOpenPath],
   );
 
   const closeTab = useCallback(
     (path: string) => {
-      setTabs((prev) => {
-        const nextPath = nextTab(prev, path, openPath);
-        const remain = prev.filter((tab) => tab !== path);
-        const next = remain.length === 0 ? [nextPath] : remain;
-        setOpenPath(nextPath);
-        return next;
-      });
+      const nextPath = nextTab(tabs, path, openPath);
+      const remain = tabs.filter((tab) => tab !== path);
+      setTabs(remain.length ? remain : [nextPath]);
+      setOpenPath(nextPath);
     },
-    [openPath],
+    [openPath, setOpenPath, tabs],
   );
 
   /* Rail buttons are single-purpose: they show/switch panels, never hide.
@@ -164,26 +179,24 @@ export function IdeWorkspace({
   const pickPanel = useCallback((id: IdePanel) => {
     setPanel(id);
     setSidebarOpen(true);
-    if (id === "search") {
-      window.setTimeout(() => searchRef.current?.focus(), 0);
-    }
-  }, []);
+
+  }, [setSidebarOpen]);
 
   const closePalette = useCallback(() => {
     setPaletteOpen(false);
     setQuery("");
     setActive(0);
-    paletteRef.current?.close();
-  }, []);
+    palette?.close();
+  }, [palette]);
 
   const openPalette = useCallback(() => {
     setPaletteOpen(true);
     setMenu(null);
     setActive(0);
-    const node = paletteRef.current;
+    const node = palette;
     if (node && !node.open) node.showModal();
     window.setTimeout(() => paletteInputRef.current?.focus(), 0);
-  }, []);
+  }, [palette]);
 
   const jumpOutline = useCallback(
     (id: string) => {
@@ -191,20 +204,16 @@ export function IdeWorkspace({
         openFile(id);
         return;
       }
-      setJumpId(id);
+      setDrawer(false);
+      root.current?.querySelector(`.ide-canvas [data-anchor="${CSS.escape(id)}"]`)
+        ?.scrollIntoView({ block: "start" });
     },
     [openFile],
   );
 
   useEffect(() => {
-    if (!jumpId) return;
-    const node = document.getElementById(jumpId);
-    node?.scrollIntoView({ block: "start" });
-    setJumpId(null);
-  }, [jumpId, openPath]);
-
-  useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
+      if (root.current?.closest(".xp-win:not(.is-active)")) return;
       const meta = event.metaKey || event.ctrlKey;
       if (meta && event.key.toLowerCase() === "k") {
         event.preventDefault();
@@ -225,12 +234,14 @@ export function IdeWorkspace({
       }
       if (event.key === "Escape") {
         setMenu(null);
-        setHelpOpen(false);
+        help.current?.close();
+        titleRef.current?.querySelector<HTMLButtonElement>('.ide-menu__btn[aria-expanded="true"]')?.focus();
+        setDrawer(false);
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [closePalette, openPalette, paletteOpen]);
+  }, [closePalette, openPalette, paletteOpen, setSidebarOpen]);
 
   useEffect(() => {
     if (!menu) return;
@@ -351,9 +362,7 @@ export function IdeWorkspace({
     );
   }, [commands, query]);
 
-  useEffect(() => {
-    setActive(0);
-  }, [query]);
+
 
   useEffect(() => {
     if (!paletteOpen) return;
@@ -377,6 +386,7 @@ export function IdeWorkspace({
 
   return (
     <div
+      ref={root}
       className={
         sidebarOpen ? "ide" : "ide ide--side-off"
       }
@@ -387,6 +397,14 @@ export function IdeWorkspace({
 
       <header className="ide-title" ref={titleRef}>
         <nav className="ide-menubar" aria-label="Editor">
+          {compact && !onChangeSession && (
+            <button type="button" className="ide-menu__btn"
+              aria-expanded={drawer} aria-controls={drawer ? "ide-side" : undefined}
+              aria-label={drawer ? "Hide sidebar" : "Show sidebar"}
+              onClick={() => setDrawer(!drawer)}>
+              <PanelLeftOpen size={17} aria-hidden="true" />
+            </button>
+          )}
           <Menu
             id="file"
             label="File"
@@ -461,7 +479,7 @@ export function IdeWorkspace({
           <Menu id="help" label="Help" open={menu} setOpen={setMenu}>
             <MenuItem
               label="Keyboard"
-              onClick={() => runMenu(() => setHelpOpen(true))}
+              onClick={() => runMenu(() => help.current?.showModal())}
             />
           </Menu>
         </nav>
@@ -501,7 +519,7 @@ export function IdeWorkspace({
               aria-label={panelTitle(id)}
               title={panelTitle(id)}
               aria-pressed={on}
-              aria-controls="ide-side"
+              aria-controls={sidebarOpen ? "ide-side" : undefined}
               onClick={() => pickPanel(id)}
             >
               <Icon size={18} strokeWidth={1.6} aria-hidden="true" />
@@ -514,7 +532,7 @@ export function IdeWorkspace({
           aria-label={sidebarOpen ? "Hide sidebar" : "Show sidebar"}
           title={sidebarOpen ? "Hide sidebar (⌘B)" : "Show sidebar (⌘B)"}
           aria-expanded={sidebarOpen}
-          aria-controls="ide-side"
+          aria-controls={sidebarOpen ? "ide-side" : undefined}
           onClick={() => setSidebarOpen((open) => !open)}
         >
           {sidebarOpen ? (
@@ -534,7 +552,10 @@ export function IdeWorkspace({
               className="ide-side__collapse"
               aria-label="Hide sidebar"
               title="Hide sidebar (⌘B)"
-              onClick={() => setSidebarOpen(false)}
+              onClick={() => {
+                setSidebarOpen(false);
+                titleRef.current?.querySelector<HTMLButtonElement>('[aria-controls={sidebarOpen ? "ide-side" : undefined}]')?.focus();
+              }}
             >
               <ChevronsLeft size={14} strokeWidth={1.75} aria-hidden="true" />
             </button>
@@ -550,7 +571,8 @@ export function IdeWorkspace({
                 Search this workspace
               </label>
               <Input
-                ref={searchRef}
+                autoFocus
+                ref={searchField}
                 id={searchFieldId}
                 value={searchQ}
                 placeholder="Search ~/fadlan"
@@ -660,7 +682,7 @@ export function IdeWorkspace({
         />
       ) : null}
 
-      <div className="ide-stage">
+      <div className="ide-stage" inert={compact && drawer}>
         <div className="ide-tabs" role="tablist" aria-label="Open editors">
           {tabs.map((path) => {
             const selected = path === openPath;
@@ -673,6 +695,17 @@ export function IdeWorkspace({
                   type="button"
                   role="tab"
                   aria-selected={selected}
+                  aria-controls={selected ? "ide-editor" : undefined}
+                  tabIndex={selected ? 0 : -1}
+                  onKeyDown={(e) => {
+                    if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return;
+                    e.preventDefault();
+                    const buttons = e.currentTarget.closest(".ide-tabs")!.querySelectorAll<HTMLButtonElement>('[role="tab"]');
+                    const next = e.key === "Home" ? 0 : e.key === "End" ? tabs.length - 1
+                      : (tabs.indexOf(path) + (e.key === "ArrowLeft" ? -1 : 1) + tabs.length) % tabs.length;
+                    buttons[next].focus();
+                    setOpenPath(tabs[next]);
+                  }}
                   className="ide-tab__btn"
                   onClick={() => setOpenPath(path)}
                 >
@@ -704,20 +737,18 @@ export function IdeWorkspace({
             </span>
           ))}
         </nav>
-        <section id="ide-editor" className="ide-canvas" aria-label={openName}>
-          <ScrollArea className="editor-scroll">
+        <section id="ide-editor" role="tabpanel" tabIndex={-1} className="ide-canvas" aria-label={openName}>
+          <ScrollArea key={openPath} className="editor-scroll">
             <FileView
               path={openPath}
               skin="ide"
               onOpen={openFile}
-              onCopyEmail={() => void copyEmail()}
-              copied={copied}
             />
           </ScrollArea>
         </section>
       </div>
 
-      <footer className="ide-status">
+      <footer className="ide-status" role="status">
         <p>
           <a href={remote.url} target="_blank" rel="noreferrer">
             {remote.host}
@@ -745,14 +776,12 @@ export function IdeWorkspace({
         </p>
       </footer>
 
-      {helpOpen ? (
-        <dialog
+      <dialog
           className="ide-cmdk"
-          open
+          ref={help}
           aria-labelledby="ide-help-title"
-          onClose={() => setHelpOpen(false)}
           onClick={(event) => {
-            if (event.currentTarget === event.target) setHelpOpen(false);
+            if (event.currentTarget === event.target) help.current?.close();
           }}
         >
           <h2 id="ide-help-title">Keyboard</h2>
@@ -770,20 +799,19 @@ export function IdeWorkspace({
           <button
             type="button"
             className="ide-cmdk__dismiss"
-            onClick={() => setHelpOpen(false)}
+            onClick={() => help.current?.close()}
           >
             Close
           </button>
-        </dialog>
-      ) : null}
+      </dialog>
 
       <dialog
-        ref={paletteRef}
+        ref={setPalette}
         className="ide-cmdk"
         aria-labelledby="ide-cmdk-title"
         onClose={closePalette}
         onClick={(event) => {
-          if (event.target === paletteRef.current) closePalette();
+          if (event.target === palette) closePalette();
         }}
       >
         <h2 id="ide-cmdk-title" className="sr-only">
@@ -815,7 +843,7 @@ export function IdeWorkspace({
             aria-activedescendant={
               filtered[active] ? `ide-pal-${active}` : undefined
             }
-            onChange={(event) => setQuery(event.target.value)}
+            onChange={(event) => { setQuery(event.target.value); setActive(0); }}
             onKeyDown={(event) => {
               if (event.key === "Escape") {
                 event.preventDefault();
@@ -895,7 +923,23 @@ function Menu({
 }) {
   const shown = open === id;
   return (
-    <div className="ide-menu">
+    <div className="ide-menu" onKeyDown={(event) => {
+      if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
+      event.preventDefault();
+      const menu = event.currentTarget;
+      const backwards = event.key === "ArrowUp" || event.key === "End";
+      const jump = event.key === "End" || event.key === "Home";
+      setOpen(id);
+      requestAnimationFrame(() => {
+        const items = Array.from(menu.querySelectorAll<HTMLButtonElement>(".ide-menu__item"));
+        const index = items.indexOf(document.activeElement as HTMLButtonElement);
+        const next = index < 0 || jump ? (backwards ? items.length - 1 : 0)
+          : (index + (backwards ? -1 : 1) + items.length) % items.length;
+        items[next]?.focus();
+      });
+    }} onBlur={(event) => {
+      if (shown && !event.currentTarget.contains(event.relatedTarget)) setOpen(null);
+    }}>
       <button
         type="button"
         className="ide-menu__btn"

@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useSyncExternalStore } from "react";
+import { PortfolioAssets } from "./portfolio-actions";
+import { CareerOverview } from "./xp/career";
 import { BootGate } from "@/components/boot-intro";
 import { IdeWorkspace } from "@/components/ide-workspace";
 import { Welcome } from "@/components/welcome";
@@ -67,7 +69,11 @@ function isClassic(): boolean {
   }
 }
 
-export function SessionGate() {
+export function SessionGate({ assets }: { assets: { cv: boolean; photo: boolean } }) {
+  return <PortfolioAssets value={assets}><Session /></PortfolioAssets>;
+}
+
+function Session() {
   const view = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
 
   const pick = useCallback((id: SessionId) => {
@@ -84,7 +90,14 @@ export function SessionGate() {
     commit(stored, false);
   }, []);
 
-  if (view === "unknown") return <BootGate />;
+  if (view === "unknown") {
+    return (
+      <>
+        <BootGate />
+        <noscript><main><CareerOverview /></main></noscript>
+      </>
+    );
+  }
 
   // ?classic=1 preserves the pre-XP Welcome / Unix / IDE screens verbatim.
   if (typeof window !== "undefined" && isClassic()) {

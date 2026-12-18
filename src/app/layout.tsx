@@ -1,11 +1,13 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { JetBrains_Mono, Space_Grotesk } from "next/font/google";
 import Script from "next/script";
+import { profile } from "@/lib/content";
 import { THEME_BOOT_SCRIPT } from "@/lib/session";
 import "./globals.css";
 import "./welcome.css";
 import "./ide.css";
 import "./xp.css";
+import "./portfolio.css";
 
 const jetbrains = JetBrains_Mono({
   subsets: ["latin"],
@@ -21,9 +23,9 @@ const grotesk = Space_Grotesk({
   variable: "--font-grotesk",
 });
 
-const title = "Fadlan Hamsyari Portfolio";
+const title = `${profile.name} — ${profile.role}`;
 const description =
-  "Software engineer in Bekasi. Web, backend, and automation. Currently tech lead on zavora.life.";
+  "Software engineer based in Bekasi, Indonesia, specializing in full-stack web development, backend engineering, and industrial automation. Explore my experience and projects.";
 const shareImage = {
   url: "/og.png",
   width: 1200,
@@ -32,11 +34,14 @@ const shareImage = {
   type: "image/png",
 };
 
+export const viewport: Viewport = { viewportFit: "cover", interactiveWidget: "resizes-content" };
+
 export const metadata: Metadata = {
-  metadataBase: new URL("https://porto-fadlan.vercel.app"),
+  metadataBase: new URL(profile.url),
+  alternates: { canonical: "/" },
   title,
   description,
-  authors: [{ name: "Fadlan Hamsyari Priyanto" }],
+  authors: [{ name: profile.fullName }],
   openGraph: {
     title,
     description,

@@ -91,6 +91,8 @@ function corpus(): CorpusRow[] {
         project.name,
         project.blurb,
         project.language,
+        project.type, project.role, project.problem, project.solution, project.outcome,
+        ...(project.features ?? []), ...(project.implementation ?? []), ...(project.challenges ?? []),
         ...project.stack,
         project.note ?? "",
         project.availability ?? "",
@@ -181,8 +183,8 @@ export function outlineFor(path: string): OutlineRow[] {
   const name = p.split("/").pop() ?? "";
   if (name === "README.md") {
     return [
-      { id: "readme", label: "Hello" },
-      { id: "readme-index", label: "P.S." },
+      { id: "readme", label: "Introduction" },
+      { id: "readme-index", label: "Quick navigation" },
     ];
   }
   if (name === "about.md") {

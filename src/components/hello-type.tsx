@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   isFullWord,
   longestRole,
@@ -13,56 +13,49 @@ import {
 export function HelloType() {
   const [state, setState] = useState<TypeState>(startState);
 
+  const greeting = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
     let current = startState();
-    let remaining = typeStep(current).wait;
-    let last = performance.now();
-    let dead = false;
-    let raf = 0;
+    let timer: number;
+    let visible = false;
 
-    const frame = (now: number) => {
-      if (dead) return;
-      raf = requestAnimationFrame(frame);
-      const dt = now - last;
-      last = now;
-      if (motion.matches || document.hidden) return;
-      remaining -= dt;
-      if (remaining > 0) return;
+    function schedule() {
+      window.clearTimeout(timer);
+      if (motion.matches || !visible || document.hidden) return;
       const { next, wait } = typeStep(current);
-      current = next;
-      remaining = wait;
-      setState(next);
-    };
-
-    const onMotion = () => {
+      timer = window.setTimeout(() => {
+        current = next;
+        setState(next);
+        schedule();
+      }, wait);
+    }
+    function onMotion() {
       if (motion.matches) {
         current = startState();
-        remaining = typeStep(current).wait;
         setState(current);
       }
-    };
-
-    const onVis = () => {
-      if (!document.hidden) last = performance.now();
-    };
-
-    if (!motion.matches) raf = requestAnimationFrame(frame);
+      schedule();
+    }
+    const observer = new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting;
+      schedule();
+    });
+    observer.observe(greeting.current!);
     motion.addEventListener("change", onMotion);
-    document.addEventListener("visibilitychange", onVis);
-
+    document.addEventListener("visibilitychange", schedule);
     return () => {
-      dead = true;
-      cancelAnimationFrame(raf);
+      window.clearTimeout(timer);
+      observer.disconnect();
       motion.removeEventListener("change", onMotion);
-      document.removeEventListener("visibilitychange", onVis);
+      document.removeEventListener("visibilitychange", schedule);
     };
   }, []);
 
   const busy = !isFullWord(state);
 
   return (
-    <h1>
+    <div ref={greeting} className="greeting">
       <span className="sr-only">Hello. I&apos;m Fadlan.</span>
       <span className="hello" aria-hidden="true">
         <span className="hello__sizer">Hello. I&apos;m {longestRole()}▮</span>
@@ -70,6 +63,6 @@ export function HelloType() {
           Hello. I&apos;m {typedText(state)}{"\u2060"}<span className={busy ? "caret is-busy" : "caret"}>▮</span>
         </span>
       </span>
-    </h1>
+    </div>
   );
 }

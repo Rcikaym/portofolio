@@ -1,6 +1,11 @@
+import { useContext, useId } from "react";
+import { CvAction, DesktopLaunch, PortfolioAssets } from "./portfolio-actions";
+import { xpIcon } from "./xp/xp-icons";
 import Image from "next/image";
-import { Button } from "@/components/ui/button";
+import { CopyEmail } from "./copy-email";
 import {
+  HOME,
+  featuredProjects,
   about,
   childrenOf,
   credentials,
@@ -11,28 +16,32 @@ import {
   projectPath,
   projectRepoLinks,
   projects,
-  skills,
+  skillGroups,
   workProjects,
   type Project,
 } from "@/lib/content";
+import { ProjectSummary, Study } from "./project-study";
 import { HelloType } from "@/components/hello-type";
 import { headingAnchor } from "@/lib/ide";
+
+// Keep logical outline keys stable across apps. Only DOM ids belong to a
+// particular mounted copy of a document (including minimized windows).
+function useDocumentAnchor() {
+  const scope = useId();
+  return (name: string) => ({ id: `${scope}-${name}`, "data-anchor": name });
+}
 
 export type FileSkin = "unix" | "ide";
 
 type FileViewProps = {
   path: string;
   onOpen: (path: string) => void;
-  onCopyEmail: () => void;
-  copied: boolean;
   skin?: FileSkin;
 };
 
 export function FileView({
   path,
   onOpen,
-  onCopyEmail,
-  copied,
   skin = "unix",
 }: FileViewProps) {
   const entry = findEntry(path);
@@ -52,11 +61,11 @@ export function FileView({
     return <Experience onOpen={onOpen} />;
   }
   if (name === "skills.txt") {
-    return <Skills />;
+    return <Skills onOpen={onOpen} />;
   }
   if (name === "contact.sh") {
     return (
-      <Contact skin={skin} onCopyEmail={onCopyEmail} copied={copied} />
+      <Contact skin={skin} />
     );
   }
   const project = projectByFilename(name);
@@ -79,11 +88,34 @@ function DirList({
   onOpen: (target: string) => void;
   skin: FileSkin;
 }) {
+  const anchor = useDocumentAnchor();
   const kids = childrenOf(path);
   const name = path.split("/").pop() ?? path;
   const folder = skin === "ide";
+  if (path === `${HOME}/work` || path === `${HOME}/projects`) {
+    const entries = name === "work" ? workProjects : projects;
+    const featured = featuredProjects.filter((project) => entries.includes(project));
+    const archive = entries.filter((project) => !project.featured);
+    return (
+      <article className="doc project-directory">
+        <h1>{name === "work" ? "Client Projects" : "Public Projects"}</h1>
+        {[featured, archive].map((group, index) => group.length > 0 && (
+          <section key={index}>
+            <h2>{index === 0 ? "Featured projects" : "Project archive"}</h2>
+            {group.map((project) => (
+              <div {...anchor(projectPath(project))} key={project.id}>
+                <button className="index-link" onClick={() => onOpen(projectPath(project))}>{project.filename}</button>
+                <h3>{project.name}</h3>
+                <ProjectSummary project={project} open={() => onOpen(projectPath(project))} />
+              </div>
+            ))}
+          </section>
+        ))}
+      </article>
+    );
+  }
   return (
-    <article className="doc" id="file">
+    <article className="doc" {...anchor("file")}>
       <h1>{folder ? name : `${name}/`}</h1>
       <ul className="index">
         {kids.map((kid) => (
@@ -110,87 +142,80 @@ function Readme({
   onOpen: (path: string) => void;
   skin: FileSkin;
 }) {
+  const anchor = useDocumentAnchor();
+  const launch = useContext(DesktopLaunch);
+  const { photo } = useContext(PortfolioAssets);
   const tree = [
-    { file: "about.md", open: "about.md", gloss: "who this is" },
-    { file: "experience.log", open: "experience.log", gloss: "jobs, school, certs" },
-    {
-      file: skin === "ide" ? "projects" : "projects/",
-      open: "projects",
-      gloss: `${projects.length} public repos`,
-    },
-    {
-      file: skin === "ide" ? "work" : "work/",
-      open: "work",
-      gloss: `${workProjects.length} client projects, not public`,
-    },
-    { file: "skills.txt", open: "skills.txt", gloss: "languages and tools from work" },
-    { file: "contact.sh", open: "contact.sh", gloss: "mail, GitHub, LinkedIn" },
-  ] as const;
+    ["about.md", "About Me"], ["skills.txt", "Technical Skills"],
+    ["projects", "Public Projects"], ["work", "Client Projects"],
+    ["experience.log", "Work Experience"], ["contact.sh", "Contact Me"],
+  ];
 
   return (
-    <article className="doc letter" id="readme">
-      <p className="letter-when">
-        {profile.location} · 2026
-      </p>
-      <HelloType />
-      <p>
-        Open any file on the desktop to read about me and my work. The Terminal
-        shows the same files if you prefer commands.
-      </p>
-      <p>
-        Junior software engineer in Bekasi. Web most days — TypeScript, Next.js,
-        NestJS, PostgreSQL. Workshop days, Python, PowerShell, and Siemens PLCs.
-        SMKN 1 Kota Bekasi, 2025. Current work: freelance tech lead at PT Kenteng
-        Songo Advistama, on the Laravel portal zavora.life. Before that: a
-        manufacturing execution system at CV. Mesin Ngebut Canggih, diagnostics
-        at Kemendikdasmen, and NimeList at PT Bangun Kreatif Abadi.
-      </p>
-      <p>
-        Open to full-time or freelance in web, backend, or automation.
-      </p>
-      <p className="letter-rule" aria-hidden="true">
-        * * *
-      </p>
-      <p className="letter-ps" id="readme-index">
-        P.S. The longer cut lives in the tree.
-      </p>
-      <ul className="index letter-index">
-        {tree.map((row) => (
-          <li key={row.open}>
-            <button
-              type="button"
-              className="index-link"
-              onClick={() => onOpen(row.open)}
-            >
-              {row.file}
-            </button>
-            <span className="dim">{row.gloss}</span>
-          </li>
-        ))}
-      </ul>
-      <footer className="letter-sign">
-        <Image
-          src={profile.avatar}
-          alt=""
-          width={40}
-          height={40}
-          className="avatar"
-        />
-        <div className="letter-sign-meta">
-          <p>{profile.fullName}</p>
-          <p className="dim">{profile.role}</p>
+    <article className="doc introduction" {...anchor("readme")}>
+      <header className="identity">
+        <div>
+          <HelloType />
+          <h1>{profile.fullName}</h1>
+          <strong>{profile.headline}</strong>
         </div>
-      </footer>
+        {(photo || launch) && (
+          <Image src={photo ? "/profile.jpg" : xpIcon("user")} unoptimized
+            alt="" width={56} height={56} />
+        )}
+      </header>
+      <p>{profile.summary}</p>
+      <p className="availability"><strong>{profile.location}</strong> · {profile.availability}</p>
+      <div className="portfolio-actions">
+        {launch && <button className="portfolio-button career-open" onClick={() => launch("career")}>Career Overview</button>}
+        <CvAction />
+        <button className="portfolio-button" onClick={() => launch ? launch("iexplore") : onOpen(`${HOME}/projects`)}>View Projects</button>
+        <button className="portfolio-button" onClick={() => onOpen(`${HOME}/experience.log`)}>View Experience</button>
+        <button className="portfolio-button" onClick={() => onOpen(`${HOME}/contact.sh`)}>Contact Me</button>
+      </div>
+      <div className="readme-panels">
+        <section>
+          <h2>Selected achievements</h2>
+          <ul>
+            <li><b>{experience.length} roles</b> in software and IT support</li>
+            <li><b>~80% less time</b> on manual hardware inspection at Kemendikdasmen</li>
+            <li><b>855/990</b> TOEIC Listening &amp; Reading</li>
+            <li><b>1st place</b> in Bekasi City’s LKS Web Technology competition</li>
+            <li><b>BNSP</b> Junior Coder certification</li>
+          </ul>
+        </section>
+        <section>
+          <h2>Featured projects</h2>
+          {featuredProjects.map((project) => (
+            <button className="project-shortcut" key={project.id} onClick={() => onOpen(projectPath(project))}>
+              {launch && <Image src={xpIcon("folderClosed")} unoptimized alt="" width={22} height={22} />}
+              {project.name}
+            </button>
+          ))}
+        </section>
+      </div>
+      <nav {...anchor("readme-index")} aria-label="Portfolio files">
+        <h2>Quick navigation</h2>
+        {tree.map(([file, label]) => (
+          <button className="index-link" key={file} title={file} onClick={() => onOpen(`${HOME}/${file}`)}>
+            {launch ? label : skin === "unix" && !file.includes(".") ? file + "/" : file}
+          </button>
+        ))}
+      </nav>
     </article>
   );
 }
 
 function About() {
+  const anchor = useDocumentAnchor();
+  const { photo } = useContext(PortfolioAssets);
+  const desktop = useContext(DesktopLaunch);
   return (
-    <article className="doc" id="about">
+    <article className="doc" {...anchor("about")}>
       <header className="doc-head">
         <Image
-          src={profile.avatar}
+          src={photo ? "/profile.jpg" : desktop ? xpIcon("user") : profile.avatar}
+          unoptimized={!!desktop}
           alt=""
           width={72}
           height={72}
@@ -219,17 +244,18 @@ function About() {
 }
 
 function Experience({ onOpen }: { onOpen: (path: string) => void }) {
+  const anchor = useDocumentAnchor();
   return (
-    <article className="doc" id="experience">
-      <h1>experience.log</h1>
+    <article className="doc" {...anchor("experience")}>
+      <h1>Work Experience</h1>
       <ol className="log">
         {experience.map((row) => {
           const linked =
             "workId" in row
-              ? workProjects.find((project) => project.id === row.workId)
+              ? [...workProjects, ...projects].find((project) => project.id === row.workId)
               : undefined;
           return (
-            <li key={row.title} id={headingAnchor("job", row.title)}>
+            <li key={row.title} {...anchor(headingAnchor("job", row.title))}>
               <span className="log-when">{row.when}</span>
               <div>
                 <h2>{row.title}</h2>
@@ -251,8 +277,8 @@ function Experience({ onOpen }: { onOpen: (path: string) => void }) {
           );
         })}
       </ol>
-      <p className="dim hint" id="credentials">
-        certs & school
+      <p className="dim hint" {...anchor("credentials")}>
+        Education, certifications and achievements
       </p>
       <ol className="log">
         {credentials.map((row) => (
@@ -276,34 +302,49 @@ function Experience({ onOpen }: { onOpen: (path: string) => void }) {
   );
 }
 
-function Skills() {
+export function SkillList({ onOpen }: { onOpen?: (path: string) => void }) {
+  return skillGroups.map(({ title, items }) => {
+    const examples = [...workProjects, ...projects].filter((project) =>
+      [project.language, ...project.stack].some((skill) => items.includes(skill)),
+    );
+    return (
+      <section className="skill-group" key={title}>
+        <h2>{title}</h2>
+        <p>{items.join(" · ")}</p>
+        {onOpen && examples.length > 0 && (
+          <details>
+            <summary>Projects using these skills</summary>
+            {examples.map((project) => (
+              <button key={project.id} className="project-shortcut" onClick={() => onOpen(projectPath(project))}>
+                {project.name} ({items.filter((item) => project.language === item || project.stack.includes(item)).join(", ")})
+              </button>
+            ))}
+          </details>
+        )}
+      </section>
+    );
+  });
+}
+
+function Skills({ onOpen }: { onOpen: (path: string) => void }) {
+  const anchor = useDocumentAnchor();
   return (
-    <article className="doc" id="skills">
-      <h1>skills.txt</h1>
-      <p className="dim">
-        From the CV and shipped work — not a self-score.
-      </p>
-      <ul className="skills">
-        {skills.map((s) => (
-          <li key={s}>{s}</li>
-        ))}
-      </ul>
+    <article className="doc" {...anchor("skills")}>
+      <h1>Technical Skills</h1>
+      <SkillList onOpen={onOpen} />
     </article>
   );
 }
 
 function Contact({
   skin,
-  onCopyEmail,
-  copied,
 }: {
   skin: FileSkin;
-  onCopyEmail: () => void;
-  copied: boolean;
 }) {
+  const anchor = useDocumentAnchor();
   if (skin === "ide") {
     return (
-      <article className="doc" id="contact">
+      <article className="doc" {...anchor("contact")}>
         <h1>Contact</h1>
         <dl className="spec">
           <div>
@@ -332,15 +373,8 @@ function Contact({
           </div>
         </dl>
         <div className="contact-row">
-          <Button
-            type="button"
-            variant="outline"
-            className="cmd"
-            onClick={onCopyEmail}
-            data-state={copied ? "success" : undefined}
-          >
-            {copied ? "Copied" : "Copy email"}
-          </Button>
+          <CopyEmail />
+          <CvAction />
           <a className="cmd-link" href={`mailto:${profile.email}`}>
             Email
           </a>
@@ -379,15 +413,8 @@ LI=${profile.linkedin}
         </code>
       </pre>
       <div className="contact-row">
-        <Button
-          type="button"
-          variant="outline"
-          className="cmd"
-          onClick={onCopyEmail}
-          data-state={copied ? "success" : undefined}
-        >
-          {copied ? "[ copied ]" : "[ copy mail ]"}
-        </Button>
+        <CopyEmail />
+          <CvAction />
         <a className="cmd-link" href={`mailto:${profile.email}`}>
           [ mailto ]
         </a>
@@ -413,12 +440,13 @@ LI=${profile.linkedin}
 }
 
 function ProjectView({ project }: { project: Project }) {
+  const anchor = useDocumentAnchor();
   const repos = projectRepoLinks(project);
   return (
-    <article className="doc" id={`project-${project.id}`}>
+    <article className="doc" {...anchor(`project-${project.id}`)}>
       <h1>{project.name}</h1>
-      <p>{project.blurb}</p>
-      <dl className="spec" id={`project-${project.id}-stack`}>
+      <Study project={project} />
+      <dl className="spec" {...anchor(`project-${project.id}-stack`)}>
         <div>
           <dt>language</dt>
           <dd>{project.language}</dd>

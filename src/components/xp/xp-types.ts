@@ -1,4 +1,5 @@
 export type XpAppId =
+  | "career"
   | "terminal"
   | "editor"
   | "explorer"
@@ -10,8 +11,11 @@ export type XpWindow = {
   id: string;
   app: XpAppId;
   title: string;
-  /** file path for notepad/explorer, undefined otherwise */
+  /** Virtual filesystem path for documents and Editor, or project slug for IE. */
   path?: string;
+  /** Distinguishes repeated IE visits to the same destination. */
+  ieVisit?: string;
+  searchRequest?: number;
   x: number;
   y: number;
   w: number;

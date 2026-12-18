@@ -16,7 +16,7 @@ export function BootIntro({ onDone }: { onDone: () => void }) {
   const doneRef = useRef(false);
   const closedRef = useRef(false);
   const onDoneRef = useRef(onDone);
-  onDoneRef.current = onDone;
+  useLayoutEffect(() => { onDoneRef.current = onDone; }, [onDone]);
   const script = useMemo(() => bootScript(), []);
   const [upto, setUpto] = useState(1);
   const [phase, setPhase] = useState<"loading" | "success">("loading");
@@ -74,7 +74,6 @@ export function BootIntro({ onDone }: { onDone: () => void }) {
     async function play() {
       if (reduce) {
         setUpto(script.length);
-        await pause(hold);
         if (!cancelled) finish();
         return;
       }

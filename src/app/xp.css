@@ -1465,6 +1465,10 @@ img[src*="terminal.png"] {
   background: linear-gradient(180deg, #cde0ff, #a8c8f8);
   box-shadow: inset 1px 1px 2px rgba(0, 0, 0, 0.35);
 }
+.xp-paint__draw:not(.is-live) {
+  /* Leave the camera start and retry buttons underneath clickable. */
+  pointer-events: none;
+}
 .xp-paint__draw.is-live {
   cursor: crosshair;
 }
@@ -2124,8 +2128,13 @@ img[src*="terminal.png"] {
  * five-icon bottom bar earns no space in a small window. Panel switching
  * stays available via View menu and ⌘K; show/hide via the panel « button,
  * View menu, and ⌘B. */
-@container xpwin (max-width: 53.74rem) {
-  .xp-win-body .ide {
+@container xpwin (width < 53.75rem) {
+  .xp-win-body .ide-title__session { display: none; }
+  .xp-win-body .ide-title { padding-inline: 3px; gap: 2px; z-index: 41; }
+  .xp-win-body .ide-menu__btn { padding-inline: 5px; min-width: 30px; }
+  .xp-win-body .ide,
+  .xp-win-body .ide.ide--side-off {
+    --drawer: 1;
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr) auto;
     grid-template-areas:
@@ -2153,10 +2162,12 @@ img[src*="terminal.png"] {
     border-right: 1px solid var(--xp-border-dark);
     box-shadow: 2px 0 8px rgba(0, 0, 0, 0.3);
   }
-  .xp-win-body .ide-scrim {
+  .xp-win-body .ide:not(.ide--side-off) .ide-side { inset: auto; }
+  .xp-win-body .ide:not(.ide--side-off) .ide-scrim {
+    inset: auto;
     grid-area: stage;
     position: relative;
-    display: block;
+    display: block !important;
     width: auto;
     height: auto;
     z-index: 39;
@@ -2242,3 +2253,74 @@ img[src*="terminal.png"] {
     transition: none;
   }
 }
+
+/* Keep the taskbar outside the stage and honor the device's usable rectangle. */
+.xp-root {
+  inset: env(safe-area-inset-top) env(safe-area-inset-right) auto env(safe-area-inset-left);
+  height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+}
+.xp-stage { isolation: isolate; }
+.xp-win[hidden] { display: none; }
+.xp-win { min-height: 0; min-width: 0; }
+.xp-win:not(.is-active) .xp-titlebar { color: white; }
+.xp-titlebar:focus-visible { outline: 2px dotted white; outline-offset: -3px; }
+.xp-statusbar { padding-right: 24px; }
+.xp-statusbar__grow { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.xp-resize {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 24px;
+  height: 24px;
+  clip-path: polygon(100% 0, 100% 100%, 0 100%);
+  background: repeating-linear-gradient(135deg, transparent 0 2px, #888 2px 3px, white 3px 4px);
+  touch-action: none;
+  cursor: nwse-resize;
+}
+.xp-icons { max-width: calc(100% - 24px); overflow: auto; }
+.xp-icon { flex: none; }
+.xp-startmenu {
+  width: min(430px, 100% - 4px);
+  max-height: calc(100% - var(--xp-task-h));
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+}
+.xp-startmenu__head, .xp-startmenu__foot { flex: none; }
+.xp-startmenu__body { min-height: 96px; max-height: none; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); }
+.xp-startmenu__list button { overflow-wrap: anywhere; }
+.xp-startmenu__list img { flex: none; }
+.xp-startmenu__list button:focus-visible { outline: 2px dotted currentColor; outline-offset: -3px; }
+.xp-tbtn { height: 24px; }
+.xp-win-body .doc, .xp-ie__doc, .xp-shellview { overflow-wrap: anywhere; }
+.xp-wordpad__page .doc, .xp-logview__body .doc { padding: 0; max-width: none; }
+.xp-cam, .xp-paint { overflow: auto; }
+.xp-term__line { flex-wrap: wrap; }
+.xp-term__input { min-width: 8ch; }
+.xp-term__input::placeholder { color: #aaa; }
+@media (pointer: coarse), (max-width: 800px) {
+  .xp-root { --xp-task-h: 46px; }
+  .xp-task { height: 36px; }
+  .xp-titlebar { height: 42px; }
+  .xp-tbtn { width: 36px; height: 34px; }
+  .xp-win-body .ide :is(.ide-menu__btn, .ide-tab__btn, .ide-tab__close, .tree-item.ide-tree-name, .ide-side__collapse),
+  .xp-ie__toolbar button, .xp-ie__links button { min-height: 34px; }
+  .xp-win-body .ide-tab__close, .xp-win-body .ide-side__collapse { min-width: 34px; }
+}
+@media (max-width: 480px) {
+  .xp-start { padding: 0 15px 0 8px; }
+  .xp-tray { padding: 0 6px; }
+  .xp-startmenu__list button, .xp-startmenu__foot { padding: 4px; gap: 5px; }
+  .xp-startmenu__foot button { font-size: 11px; }
+}
+@container xpwin (max-width: 26rem) {
+  .xp-shellview__card div { grid-template-columns: minmax(0, 1fr); gap: 1px; }
+  .xp-win-body .log li, .xp-win-body .spec > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .xp-paint__main { min-height: 310px; }
+  .xp-win-body .ide-title__go kbd { display: none; }
+}
+.xp-boot__skip { bottom: max(4px, 11% - 44px); }
+.xp-boot__skip:focus-visible { outline: 2px solid white; }
+
+.xp-startmenu__list--places .xp-startmenu__sub,
+.xp-startmenu__foot .xp-startmenu__sub { opacity: 1; }

@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import Image from "next/image";
+import { CvAction } from "../portfolio-actions";
+import { useEffect, useRef, useState } from "react";
 import type { XpAppId, XpWindow } from "./xp-types";
 import { windowIconKey } from "./app-defs";
 import { xpIcon, type XpIconKey } from "./xp-icons";
@@ -11,7 +13,7 @@ type Props = {
   startOpen: boolean;
   onToggleStart: () => void;
   onFocus: (id: string) => void;
-  onLaunch: (app: XpAppId, path?: string) => void;
+  onLaunch: (app: XpAppId, path?: string, options?: { search?: boolean }) => void;
   onCloseStart: () => void;
   onShowChooser: () => void;
   onPowerOff: () => void;
@@ -19,22 +21,24 @@ type Props = {
 
 /* Left column: pinned programs (white). Right column: places (blue). */
 const START_PROGRAMS: { app: XpAppId; title: string; sub: string; icon: XpIconKey; path?: string }[] = [
-  { app: "iexplore", title: "Internet", sub: "Internet Explorer", icon: "iexplore" },
-  { app: "notepad", title: "E-mail", sub: "contact.bat", icon: "contact", path: "~/fadlan/contact.sh" },
+  { app: "career", title: "Career Overview", sub: "Experience and skills", icon: "about" },
+  { app: "iexplore", title: "Projects", sub: "Internet Explorer", icon: "iexplore" },
+  { app: "notepad", title: "Contact Me", sub: "contact.bat", icon: "contact", path: "~/fadlan/contact.sh" },
   { app: "terminal", title: "Terminal", sub: "Unix shell", icon: "terminal" },
   { app: "editor", title: "Editor", sub: "workspace", icon: "editor" },
-  { app: "notepad", title: "Notepad", sub: "about.rtf", icon: "document", path: "~/fadlan/about.md" },
-  { app: "notepad", title: "experience.log", sub: "jobs & certs", icon: "log", path: "~/fadlan/experience.log" },
+  { app: "notepad", title: "About Me", sub: "about.rtf", icon: "document", path: "~/fadlan/about.md" },
+  { app: "notepad", title: "Work Experience", sub: "experience.log", icon: "log", path: "~/fadlan/experience.log" },
+  { app: "notepad", title: "Technical Skills", sub: "skills.txt", icon: "document", path: "~/fadlan/skills.txt" },
   { app: "camera", title: "Camera", sub: "webcam snapshots", icon: "camera" },
 ];
 
-const START_PLACES: { label: string; icon: XpIconKey; app: XpAppId; path?: string }[] = [
+const START_PLACES: { label: string; sub?: string; search?: boolean; icon: XpIconKey; app: XpAppId; path?: string }[] = [
   { label: "My Documents", icon: "folderClosed", app: "notepad", path: "~/fadlan/README.md" },
   { label: "My Computer", icon: "myComputer", app: "explorer" },
   { label: "My Network Places", icon: "network", app: "iexplore" },
-  { label: "Control Panel", icon: "control", app: "notepad", path: "~/fadlan/contact.sh" },
-  { label: "Help and Support", icon: "help", app: "notepad", path: "~/fadlan/about.md" },
-  { label: "Search", icon: "editor", app: "editor" },
+  { label: "Control Panel", sub: "Contacts", icon: "control", app: "notepad", path: "~/fadlan/contact.sh" },
+  { label: "Help and Support", sub: "About Me", icon: "help", app: "notepad", path: "~/fadlan/about.md" },
+  { label: "Search", sub: "Editor files", search: true, icon: "editor", app: "editor" },
   { label: "Run...", icon: "run", app: "terminal" },
 ];
 
@@ -54,13 +58,33 @@ export function Taskbar({
     const t = window.setInterval(() => setNow(new Date()), 20_000);
     return () => window.clearInterval(t);
   }, []);
+  const menu = useRef<HTMLElement>(null);
+  const start = useRef<HTMLButtonElement>(null);
+  const tasks = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    tasks.current?.querySelector(".is-on")?.scrollIntoView({ inline: "nearest", block: "nearest" });
+  }, [activeId]);
   useEffect(() => {
     if (!startOpen) return;
+    menu.current?.querySelector("button")?.focus();
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onCloseStart();
+      if (e.key === "Escape") {
+        onCloseStart();
+        start.current?.focus();
+      }
     };
+    const outside = (event: Event) => {
+      const target = event.target as Node;
+      if (!menu.current?.contains(target) && !start.current?.contains(target)) onCloseStart();
+    };
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("focusin", outside);
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("focusin", outside);
+      window.removeEventListener("keydown", onKey);
+    };
   }, [startOpen, onCloseStart]);
 
   const time = now.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
@@ -68,9 +92,9 @@ export function Taskbar({
   return (
     <>
       {startOpen ? (
-        <nav className="xp-startmenu" aria-label="Start menu">
+        <nav ref={menu} id="xp-startmenu" className="xp-startmenu" aria-label="Start menu">
           <div className="xp-startmenu__head">
-            <img src={xpIcon("user")} alt="" width={40} height={40} draggable={false} />
+            <Image unoptimized src={xpIcon("user")} alt="" width={40} height={40} draggable={false} />
             fadlan
           </div>
           <div className="xp-startmenu__body">
@@ -84,7 +108,7 @@ export function Taskbar({
                       onCloseStart();
                     }}
                   >
-                    <img src={xpIcon(a.icon)} alt="" width={28} height={28} draggable={false} />
+                    <Image unoptimized src={xpIcon(a.icon)} alt="" width={28} height={28} draggable={false} />
                     <span>
                       {a.title}
                       <span className="xp-startmenu__sub">{a.sub}</span>
@@ -94,17 +118,21 @@ export function Taskbar({
               ))}
             </ul>
             <ul className="xp-startmenu__list xp-startmenu__list--places" aria-label="Places">
+              <li><CvAction /></li>
               {START_PLACES.map((p) => (
                 <li key={p.label}>
                   <button
                     type="button"
                     onClick={() => {
-                      onLaunch(p.app, p.path);
+                      onLaunch(p.app, p.path, { search: p.search });
                       onCloseStart();
                     }}
                   >
-                    <img src={xpIcon(p.icon)} alt="" width={24} height={24} draggable={false} />
-                    {p.label}
+                    <Image unoptimized src={xpIcon(p.icon)} alt="" width={24} height={24} draggable={false} />
+                    <span>
+                      {p.label}
+                      {p.sub && <span className="xp-startmenu__sub">{p.sub}</span>}
+                    </span>
                   </button>
                 </li>
               ))}
@@ -113,7 +141,7 @@ export function Taskbar({
           <div className="xp-startmenu__foot">
             <button type="button" onClick={onShowChooser}>
               <span className="xp-startmenu__power" aria-hidden="true" style={{ background: "#e8a33d" }}>◉</span>
-              Log Off
+              <span>Log Off<span className="xp-startmenu__sub">Open README</span></span>
             </button>
             <button type="button" onClick={onPowerOff}>
               <span className="xp-startmenu__power" aria-hidden="true" style={{ background: "#d64f1e" }}>⏻</span>
@@ -127,21 +155,23 @@ export function Taskbar({
           type="button"
           className="xp-start"
           aria-expanded={startOpen}
-          aria-haspopup="menu"
+          ref={start}
+          aria-controls={startOpen ? "xp-startmenu" : undefined}
           onClick={onToggleStart}
         >
-          <img src={xpIcon("user")} alt="" width={20} height={20} draggable={false} /> start
+          <Image unoptimized src={xpIcon("user")} alt="" width={20} height={20} draggable={false} /> start
         </button>
-        <div className="xp-tasks" role="toolbar" aria-label="Open windows">
+        <div ref={tasks} className="xp-tasks" role="group" aria-label="Open windows">
           {windows.map((w) => (
             <button
               key={w.id}
+              title={w.title}
               type="button"
               className={w.id === activeId && !w.minimized ? "xp-task is-on" : "xp-task"}
               aria-pressed={w.id === activeId && !w.minimized}
               onClick={() => onFocus(w.id)}
             >
-              <img src={xpIcon(windowIconKey(w))} alt="" width={16} height={16} draggable={false} />
+              <Image unoptimized src={xpIcon(windowIconKey(w))} alt="" width={16} height={16} draggable={false} />
               {w.title}
             </button>
           ))}
