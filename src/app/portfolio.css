@@ -51,7 +51,7 @@
   text-decoration: underline;
 }
 .project-shortcut img { flex: none; }
-#readme-index .index-link { margin-right: 14px; }
+[data-anchor="readme-index"] .index-link { margin-right: 14px; }
 .xp-root .xp-wordpad__page { max-width: 760px; }
 .xp-root .introduction, .xp-root .doc.introduction p { font: 15px/1.45 Georgia, serif; }
 .xp-root .doc.introduction p { margin: 10px 0; }
@@ -89,7 +89,7 @@
   text-decoration: none;
 }
 .xp-root .project-shortcut:hover { text-decoration: underline; background: #dceaff; }
-.xp-root #readme-index .index-link {
+.xp-root [data-anchor="readme-index"] .index-link {
   font: 12px Tahoma, sans-serif;
   display: inline-flex;
   align-items: center;
@@ -113,7 +113,7 @@
 .xp-root .doc .log { gap: 20px; }
 .xp-root .doc .log p { margin-bottom: 5px; }
 .xp-root .doc .log .log-org { color: #484848; }
-.xp-root .doc #credentials { font-size: 14px; font-weight: bold; }
+.xp-root .doc [data-anchor="credentials"] { font-size: 14px; font-weight: bold; }
 .xp-root .doc .log .index-link { white-space: normal; }
 
 .project-study { margin-block: 10px 20px; }

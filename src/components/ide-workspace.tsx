@@ -192,7 +192,8 @@ export function IdeWorkspace({
         return;
       }
       setDrawer(false);
-      root.current?.querySelector(`#${CSS.escape(id)}`)?.scrollIntoView({ block: "start" });
+      root.current?.querySelector(`.ide-canvas [data-anchor="${CSS.escape(id)}"]`)
+        ?.scrollIntoView({ block: "start" });
     },
     [openFile],
   );
@@ -505,7 +506,7 @@ export function IdeWorkspace({
               aria-label={panelTitle(id)}
               title={panelTitle(id)}
               aria-pressed={on}
-              aria-controls="ide-side"
+              aria-controls={sidebarOpen ? "ide-side" : undefined}
               onClick={() => pickPanel(id)}
             >
               <Icon size={18} strokeWidth={1.6} aria-hidden="true" />
@@ -518,7 +519,7 @@ export function IdeWorkspace({
           aria-label={sidebarOpen ? "Hide sidebar" : "Show sidebar"}
           title={sidebarOpen ? "Hide sidebar (⌘B)" : "Show sidebar (⌘B)"}
           aria-expanded={sidebarOpen}
-          aria-controls="ide-side"
+          aria-controls={sidebarOpen ? "ide-side" : undefined}
           onClick={() => setSidebarOpen((open) => !open)}
         >
           {sidebarOpen ? (
@@ -540,7 +541,7 @@ export function IdeWorkspace({
               title="Hide sidebar (⌘B)"
               onClick={() => {
                 setSidebarOpen(false);
-                titleRef.current?.querySelector<HTMLButtonElement>('[aria-controls="ide-side"]')?.focus();
+                titleRef.current?.querySelector<HTMLButtonElement>('[aria-controls={sidebarOpen ? "ide-side" : undefined}]')?.focus();
               }}
             >
               <ChevronsLeft size={14} strokeWidth={1.75} aria-hidden="true" />

@@ -44,7 +44,7 @@ def bounds(p):
 def responsive(browser, w, h):
     p = page(browser, w, h)
     visit(p)
-    expect(p.locator("#readme")).to_be_visible()
+    expect(p.locator("[data-anchor='readme']")).to_be_visible()
     bounds(p)
     save(p, f"home-{w}")
     p.locator(".xp-start").click()
@@ -68,7 +68,7 @@ def responsive(browser, w, h):
     if not side.count():
         p.keyboard.press("Control+b")
     side.locator(".ide-tree-name").filter(has_text="skills.txt").click()
-    p.wait_for_selector("#ide-editor #skills")
+    p.wait_for_selector("#ide-editor [data-anchor='skills']")
     if w < 860:
         expect(side).to_have_count(0)
     p.get_by_role("tab", name="README.md").click()
@@ -147,6 +147,48 @@ def internet_explorer(browser):
     print("Internet Explorer history passed", flush=True)
 
 
+def document_instances(browser):
+    p = page(browser)
+    visit(p, "?app=iexplore&project=nimelist")
+    p.get_by_role("button", name="Open in WordPad").click()
+    p.get_by_label("Open Editor", exact=True).click()
+    p.keyboard.press("Control+k")
+    p.locator("#ide-go").fill("nimelist")
+    p.keyboard.press("Enter")
+    expect(p.locator(".project-study")).to_have_count(3)
+    docs = p.locator("[data-anchor='project-nimelist']")
+    expect(docs).to_have_count(2)
+    ids = docs.evaluate_all("nodes => nodes.map(el => el.id)")
+    assert len(set(ids)) == 2
+
+    def check_ids():
+        duplicates = p.evaluate("""() => {
+          const ids = Array.from(document.querySelectorAll('[id]'), el => el.id);
+          return ids.filter((id, i) => ids.indexOf(id) !== i);
+        }""")
+        assert not duplicates, duplicates
+
+    check_ids()
+    p.get_by_role("button", name="View", exact=True).click()
+    p.get_by_role("menuitem", name="Outline").click()
+    p.locator(".ide-side").get_by_text("Stack", exact=True).click()
+    expect(p.locator("#ide-editor [data-anchor='project-nimelist-stack']")).to_be_in_viewport()
+    assert p.locator(".xp-wordpad [data-slot=scroll-area-viewport]").evaluate("el => el.scrollTop") == 0
+    p.get_by_label("Minimize Editor", exact=False).click()
+    check_ids()
+    expect(docs).to_have_count(2)
+    p.locator(".xp-task").filter(has_text="Editor").click()
+    expect(p.get_by_role("tab", name="nimelist.md")).to_have_attribute("aria-selected", "true")
+    assert docs.evaluate_all("nodes => nodes.map(el => el.id)") == ids
+    p.get_by_role("tab", name="README.md").click()
+    p.locator(".xp-start").click()
+    p.locator(".xp-startmenu").get_by_text("My Documents").click()
+    expect(p.locator("[data-anchor='readme-index']")).to_have_count(2)
+    check_ids()
+    p.close()
+    print("Simultaneous document and outline checks passed", flush=True)
+
+
 def exercise(browser):
     p = page(browser, motion="no-preference")
     visit(p)
@@ -214,7 +256,7 @@ def exercise(browser):
     terminal.press("Enter")
     terminal.fill("cat work/zavora.md")
     terminal.press("Enter")
-    expect(active.locator("#project-zavora")).to_be_visible()
+    expect(active.locator("[data-anchor='project-zavora']")).to_be_visible()
     close.click()
     terminal.press("ArrowUp")
     expect(terminal).to_have_value("cat work/zavora.md")
@@ -224,7 +266,7 @@ def exercise(browser):
     close.click()
     p.get_by_label("Open My Computer").click()
     active.locator(".ide-tree-name").filter(has_text="experience.log").click()
-    expect(active.locator("#experience")).to_be_visible()
+    expect(active.locator("[data-anchor='experience']")).to_be_visible()
     close.click()
     close.click()
     p.get_by_label("Open Camera", exact=True).click()
@@ -237,13 +279,13 @@ def exercise(browser):
     expect(active.locator(".xp-paint")).to_be_visible()
     close.click()
     visit(p, "?view=about")
-    expect(active.locator("#about h1")).to_have_text("Fadlan Hamsyari Priyanto")
+    expect(active.locator("[data-anchor='about'] h1")).to_have_text("Fadlan Hamsyari Priyanto")
     visit(p, "?view=skills")
     active.locator("summary").first.click()
     active.locator(".project-shortcut").filter(has_text="NimeList").first.click()
-    expect(active.locator("#project-nimelist")).to_be_visible()
+    expect(active.locator("[data-anchor='project-nimelist']")).to_be_visible()
     visit(p, "?app=editor&file=experience.log")
-    expect(active.locator("#experience")).to_be_visible()
+    expect(active.locator("[data-anchor='experience']")).to_be_visible()
     active.get_by_role("button", name="Help", exact=True).click()
     active.get_by_role("menuitem", name="Keyboard").click()
     expect(p.get_by_role("dialog")).to_be_visible()
@@ -251,11 +293,11 @@ def exercise(browser):
     p.keyboard.press("Control+k")
     p.locator("#ide-go").fill("nimelist")
     p.keyboard.press("Enter")
-    expect(active.locator("#project-nimelist")).to_be_visible()
+    expect(active.locator("[data-anchor='project-nimelist']")).to_be_visible()
     p.go_back()
-    expect(active.locator("#experience")).to_be_visible()
+    expect(active.locator("[data-anchor='experience']")).to_be_visible()
     visit(p, "?project=does-not-exist")
-    expect(active.locator("#readme")).to_be_visible()
+    expect(active.locator("[data-anchor='readme']")).to_be_visible()
     visit(p, "?view=recruiter")
     expect(p.locator(".xp-boot")).to_have_count(0)
     if OUTPUT:
@@ -279,6 +321,7 @@ with sync_playwright() as pw:
                                  args=["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"])
     try:
         internet_explorer(browser)
+        document_instances(browser)
         exercise(browser)
         for size in SIZES:
             responsive(browser, *size)

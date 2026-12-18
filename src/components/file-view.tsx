@@ -1,4 +1,4 @@
-import { useContext } from "react";
+import { useContext, useId } from "react";
 import { CvAction, DesktopLaunch, PortfolioAssets } from "./portfolio-actions";
 import { xpIcon } from "./xp/xp-icons";
 import Image from "next/image";
@@ -23,6 +23,13 @@ import {
 import { ProjectSummary, Study } from "./project-study";
 import { HelloType } from "@/components/hello-type";
 import { headingAnchor } from "@/lib/ide";
+
+// Keep logical outline keys stable across apps. Only DOM ids belong to a
+// particular mounted copy of a document (including minimized windows).
+function useDocumentAnchor() {
+  const scope = useId();
+  return (name: string) => ({ id: `${scope}-${name}`, "data-anchor": name });
+}
 
 export type FileSkin = "unix" | "ide";
 
@@ -81,6 +88,7 @@ function DirList({
   onOpen: (target: string) => void;
   skin: FileSkin;
 }) {
+  const anchor = useDocumentAnchor();
   const kids = childrenOf(path);
   const name = path.split("/").pop() ?? path;
   const folder = skin === "ide";
@@ -95,7 +103,7 @@ function DirList({
           <section key={index}>
             <h2>{index === 0 ? "Featured projects" : "Project archive"}</h2>
             {group.map((project) => (
-              <div id={projectPath(project)} key={project.id}>
+              <div {...anchor(projectPath(project))} key={project.id}>
                 <button className="index-link" onClick={() => onOpen(projectPath(project))}>{project.filename}</button>
                 <h3>{project.name}</h3>
                 <ProjectSummary project={project} open={() => onOpen(projectPath(project))} />
@@ -107,7 +115,7 @@ function DirList({
     );
   }
   return (
-    <article className="doc" id="file">
+    <article className="doc" {...anchor("file")}>
       <h1>{folder ? name : `${name}/`}</h1>
       <ul className="index">
         {kids.map((kid) => (
@@ -134,6 +142,7 @@ function Readme({
   onOpen: (path: string) => void;
   skin: FileSkin;
 }) {
+  const anchor = useDocumentAnchor();
   const launch = useContext(DesktopLaunch);
   const { photo } = useContext(PortfolioAssets);
   const tree = [
@@ -143,7 +152,7 @@ function Readme({
   ];
 
   return (
-    <article className="doc introduction" id="readme">
+    <article className="doc introduction" {...anchor("readme")}>
       <header className="identity">
         <div>
           <HelloType />
@@ -185,7 +194,7 @@ function Readme({
           ))}
         </section>
       </div>
-      <nav id="readme-index" aria-label="Portfolio files">
+      <nav {...anchor("readme-index")} aria-label="Portfolio files">
         <h2>Quick navigation</h2>
         {tree.map(([file, label]) => (
           <button className="index-link" key={file} title={file} onClick={() => onOpen(`${HOME}/${file}`)}>
@@ -198,10 +207,11 @@ function Readme({
 }
 
 function About() {
+  const anchor = useDocumentAnchor();
   const { photo } = useContext(PortfolioAssets);
   const desktop = useContext(DesktopLaunch);
   return (
-    <article className="doc" id="about">
+    <article className="doc" {...anchor("about")}>
       <header className="doc-head">
         <Image
           src={photo ? "/profile.jpg" : desktop ? xpIcon("user") : profile.avatar}
@@ -234,8 +244,9 @@ function About() {
 }
 
 function Experience({ onOpen }: { onOpen: (path: string) => void }) {
+  const anchor = useDocumentAnchor();
   return (
-    <article className="doc" id="experience">
+    <article className="doc" {...anchor("experience")}>
       <h1>Work Experience</h1>
       <ol className="log">
         {experience.map((row) => {
@@ -244,7 +255,7 @@ function Experience({ onOpen }: { onOpen: (path: string) => void }) {
               ? [...workProjects, ...projects].find((project) => project.id === row.workId)
               : undefined;
           return (
-            <li key={row.title} id={headingAnchor("job", row.title)}>
+            <li key={row.title} {...anchor(headingAnchor("job", row.title))}>
               <span className="log-when">{row.when}</span>
               <div>
                 <h2>{row.title}</h2>
@@ -266,7 +277,7 @@ function Experience({ onOpen }: { onOpen: (path: string) => void }) {
           );
         })}
       </ol>
-      <p className="dim hint" id="credentials">
+      <p className="dim hint" {...anchor("credentials")}>
         Education, certifications and achievements
       </p>
       <ol className="log">
@@ -316,8 +327,9 @@ export function SkillList({ onOpen }: { onOpen?: (path: string) => void }) {
 }
 
 function Skills({ onOpen }: { onOpen: (path: string) => void }) {
+  const anchor = useDocumentAnchor();
   return (
-    <article className="doc" id="skills">
+    <article className="doc" {...anchor("skills")}>
       <h1>Technical Skills</h1>
       <SkillList onOpen={onOpen} />
     </article>
@@ -329,9 +341,10 @@ function Contact({
 }: {
   skin: FileSkin;
 }) {
+  const anchor = useDocumentAnchor();
   if (skin === "ide") {
     return (
-      <article className="doc" id="contact">
+      <article className="doc" {...anchor("contact")}>
         <h1>Contact</h1>
         <dl className="spec">
           <div>
@@ -427,12 +440,13 @@ LI=${profile.linkedin}
 }
 
 function ProjectView({ project }: { project: Project }) {
+  const anchor = useDocumentAnchor();
   const repos = projectRepoLinks(project);
   return (
-    <article className="doc" id={`project-${project.id}`}>
+    <article className="doc" {...anchor(`project-${project.id}`)}>
       <h1>{project.name}</h1>
       <Study project={project} />
-      <dl className="spec" id={`project-${project.id}-stack`}>
+      <dl className="spec" {...anchor(`project-${project.id}-stack`)}>
         <div>
           <dt>language</dt>
           <dd>{project.language}</dd>
