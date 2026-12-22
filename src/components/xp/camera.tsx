@@ -71,6 +71,10 @@ export function CameraApp({ active }: { active: boolean }) {
   const [fontSize, setFontSize] = useState(18);
   const [fontBold, setFontBold] = useState(false);
   const [fontItalic, setFontItalic] = useState(false);
+  const [original, setOriginal] = useState<{
+    caption: string; color: string; position: number; fontFamily: string;
+    fontSize: number; fontBold: boolean; fontItalic: boolean;
+  } | null>(null);
   const [cursor, setCursor] = useState<string | null>(null);
   const [mirrored, setMirrored] = useState(true);
   const [brushSize, setBrushSize] = useState(7);
@@ -88,6 +92,21 @@ export function CameraApp({ active }: { active: boolean }) {
   const activeTool = PAINT_TOOLS.find(t => t.id === tool)!;
   const layout = useMemo(() => layoutCaption(caption, w, h, position, fontFamily, fontSize,
     fontBold, fontItalic, color), [caption, w, h, position, fontFamily, fontSize, fontBold, fontItalic, color]);
+  const editing = text && live && !!original;
+  const strip = layout ?? (editing ? layoutCaption("Type a caption…", w, h, position,
+    fontFamily, fontSize, fontBold, fontItalic, color) : null);
+  function edit() {
+    setOriginal({ caption, color, position, fontFamily, fontSize, fontBold, fontItalic });
+  }
+  const done = () => setOriginal(null);
+  useEffect(() => {
+    if (!original) return;
+    function outside(e: PointerEvent) {
+      if (!(e.target as Element).closest(".xp-caption-strip, .xp-paint__fonts, .xp-paint__swatches, .xp-ink, .xp-titlebar, .xp-resize")) done();
+    }
+    document.addEventListener("pointerdown", outside, true);
+    return () => document.removeEventListener("pointerdown", outside, true);
+  }, [original]);
   useLayoutEffect(() => {
     const c = captionRef.current;
     if (!c || !layout) return;
@@ -136,11 +155,28 @@ export function CameraApp({ active }: { active: boolean }) {
   const toggleMirror = () => setMirrored(m => !m);
   const cycleZoom = () => setZoom(z => z === 2 ? 1 : z + .5);
   const changeTool = (id: string) => {
+    if (id === "text" && live) edit();
+    else done();
     setTool(id);
     setBackground(false);
     if (id === "magnifier") cycleZoom();
   };
   const onKey = (e: React.KeyboardEvent) => {
+    if (editing && !e.nativeEvent.isComposing && (e.key === "Escape" || (e.key === "Enter" && (e.metaKey || e.ctrlKey)))) {
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.key === "Escape") {
+        setCaption(original.caption);
+        setPosition(original.position);
+        setColor(original.color);
+        setFontFamily(original.fontFamily);
+        setFontSize(original.fontSize);
+        setFontBold(original.fontBold);
+        setFontItalic(original.fontItalic);
+      }
+      done();
+      return;
+    }
     if (!active || e.altKey || (e.target as HTMLElement).closest("textarea,input,select,dialog,[contenteditable]")) return;
     const key = e.key.toLowerCase();
     if (e.metaKey || e.ctrlKey) {
@@ -155,8 +191,8 @@ export function CameraApp({ active }: { active: boolean }) {
       <select aria-label="Capture timer" value={delay} disabled={!!count} onChange={e => setDelay(+e.target.value)}>
         {[0, 3, 5, 10].map(n => <option key={n} value={n}>{n ? n + " sec" : "Timer off"}</option>)}
       </select>
-      {(live || cam.pending || cam.starting) && <button className="cmd" onClick={() => { cancel(); cam.stop(); }}>Turn off camera</button>}
-      <button className="cmd" onClick={() => { cancel(); setPaint(!paint); }}>{paint ? "Camera mode" : "Paint mode"}</button>
+      {(live || cam.pending || cam.starting) && <button className="cmd" onClick={() => { done(); cancel(); cam.stop(); }}>Turn off camera</button>}
+      <button className="cmd" onClick={() => { done(); cancel(); setPaint(!paint); }}>{paint ? "Camera mode" : "Paint mode"}</button>
       <select aria-label="Preferred resolution" title="Preferred resolution, if available" value={cam.quality}
         disabled={cam.pending || cam.starting} onChange={e => {
           cancel();
@@ -245,40 +281,38 @@ export function CameraApp({ active }: { active: boolean }) {
             onClick={tool === "magnifier" ? cycleZoom : undefined}
             onPointerLeave={() => setCursor(null)} onPointerUp={art.up}
             onPointerCancel={art.cancelPointer} onLostPointerCapture={art.cancelPointer} />
-          {live && paint && layout && <>
-            <canvas className="xp-paint__caption" ref={captionRef} width={Math.round(w * scale)}
-              height={Math.round(h * scale)} role="img" aria-label={caption}>{caption}</canvas>
-            {text && <div className="xp-caption-drag" aria-hidden="true" style={{
-              top: `${100 * layout.top / h}%`, height: `${100 * layout.bar / h}%`,
-            }}
-              onPointerDown={e => {
-                if (!e.isPrimary || e.button !== 0) return;
-                e.currentTarget.setPointerCapture(e.pointerId);
-                drag.current = { id: e.pointerId, offset: e.clientY - e.currentTarget.getBoundingClientRect().top - layout.bar / 2 };
-              }}
-              onPointerMove={e => {
-                if (drag.current?.id !== e.pointerId) return;
-                const y = e.clientY - e.currentTarget.parentElement!.getBoundingClientRect().top - drag.current.offset;
-                setPosition(Math.min(h - layout.bar / 2, Math.max(layout.bar / 2, y)) / h);
-              }}
-              onLostPointerCapture={() => { drag.current = null; }} />}
-          </>}
-          {paint && <>
-            <span className="xp-paint__handle xp-paint__handle--e" aria-hidden="true" />
-            <span className="xp-paint__handle xp-paint__handle--s" aria-hidden="true" />
-            <span className="xp-paint__handle xp-paint__handle--se" aria-hidden="true" />
-          </>}
-          {!!count && <strong className="xp-countdown" role="status">{count}</strong>}
-          {gallery.lastCapture > 0 && <div key={gallery.lastCapture} className="xp-flash" />}
-        </div>
-      </div>
-      {controls}
-      {paint && <>
-        {text && <div className="xp-caption-editor">
-              <div className="xp-paint__fonts" role="toolbar" aria-label="Fonts">
+          {live && paint && layout && <canvas className="xp-paint__caption" ref={captionRef}
+            style={{ visibility: editing ? "hidden" : "visible" }} width={Math.round(w * scale)}
+            height={Math.round(h * scale)} role="img" aria-label={caption}>{caption}</canvas>}
+          {live && text && strip && <>
+            <div className="xp-caption-strip" style={{ top: strip.top, height: strip.bar }}>
+              {editing ? <>
+                <textarea autoFocus aria-label="Caption" dir="auto" maxLength={240} value={caption}
+                  style={{ font: strip.font, lineHeight: `${strip.leading}px`, color }}
+                  placeholder="Type a caption…" onChange={e => setCaption(e.target.value)} />
+                <div className="xp-caption-drag" aria-hidden="true"
+                  onPointerDown={e => {
+                    if (!e.isPrimary || e.button !== 0) return;
+                    e.currentTarget.setPointerCapture(e.pointerId);
+                    drag.current = { id: e.pointerId, offset: e.clientY - e.currentTarget.getBoundingClientRect().top - strip.bar / 2 };
+                  }}
+                  onPointerMove={e => {
+                    if (drag.current?.id !== e.pointerId) return;
+                    const y = e.clientY - e.currentTarget.parentElement!.parentElement!.getBoundingClientRect().top - drag.current.offset;
+                    setPosition(Math.min(h - strip.bar / 2, Math.max(strip.bar / 2, y)) / h);
+                  }}
+                  onLostPointerCapture={() => { drag.current = null; }}>↕</div>
+              </> : <button aria-label="Edit caption" onClick={edit} />}
+            </div>
+            {editing &&
+              <div className="xp-paint__fonts" style={{
+                top: position >= .5 ? 4 : "auto", bottom: position < .5 ? 4 : "auto",
+                maxHeight: Math.max(strip.top, h - strip.top - strip.bar) - 6,
+              }} role="toolbar" aria-label="Fonts">
                 <p className="xp-paint__fonts-title">
                   <span>Fonts</span>
-                  <button type="button" aria-label="Close fonts toolbar" onClick={() => changeTool("pencil")}>
+                  <span role="status">{strip.fit < 1 ? "Tiny print · shorten text" : strip.px < fontSize ? `Fitted to ${strip.px}px` : ""}</span>
+                  <button type="button" aria-label="Close fonts toolbar" onClick={done}>
                     ✕
                   </button>
                 </p>
@@ -324,21 +358,29 @@ export function CameraApp({ active }: { active: boolean }) {
                     I
                   </button>
                 </div>
+                <div className="xp-paint__captionbar">
+                  <input type="range" aria-label="Caption position" min={0} max={100}
+                    value={Math.round(position * 100)} onChange={e => setPosition(+e.target.value / 100)} />
+                  <button aria-label="Reset position" title="Reset position" onClick={() => setPosition(.74)}>Reset</button>
+                  <button aria-label="Clear caption" title="Clear caption" onClick={() => setCaption("")}>Clear</button>
+                  <button onClick={done}>Done</button>
+                </div>
               </div>
-
-          <div className="xp-paint__captionbar">
-            <label htmlFor="xp-paint-caption">Caption</label>
-            <textarea id="xp-paint-caption" rows={2} maxLength={240} value={caption}
-              placeholder="Type a caption…" onChange={e => setCaption(e.target.value.slice(0, 240))} />
-            <input type="range" aria-label="Caption position" min={0} max={100}
-              value={Math.round(position * 100)} onChange={e => setPosition(+e.target.value / 100)} />
-            <button className="cmd" onClick={() => setPosition(.74)}>Reset position</button>
-            <button className="cmd" onClick={() => setCaption("")}>Clear caption</button>
-            {layout && layout.fit < 1 && <span role="status">Text fitted to image</span>}
-          </div>
-        </div>}
+            }
+          </>}
+          {paint && <>
+            <span className="xp-paint__handle xp-paint__handle--e" aria-hidden="true" />
+            <span className="xp-paint__handle xp-paint__handle--s" aria-hidden="true" />
+            <span className="xp-paint__handle xp-paint__handle--se" aria-hidden="true" />
+          </>}
+          {!!count && <strong className="xp-countdown" role="status">{count}</strong>}
+          {gallery.lastCapture > 0 && <div key={gallery.lastCapture} className="xp-flash" />}
+        </div>
+      </div>
+      {controls}
+      {paint && <>
         <div className="xp-paint__colors">
-          <button className="cmd" aria-pressed={background} onClick={() => setBackground(!background)}>
+          <button className="cmd xp-ink" aria-pressed={background} onClick={() => setBackground(!background)}>
             {background ? "Background" : text ? "Text color" : "Foreground"}
           </button>
           <div className="xp-paint__colorbox" aria-label={`Foreground ${text ? color : fg}, background ${bg}`}>

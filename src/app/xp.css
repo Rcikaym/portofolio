@@ -1387,10 +1387,10 @@ img[src*="terminal.png"] {
 /* floating Fonts toolbar (MS Paint text-tool style) */
 .xp-paint__fonts {
   position: absolute;
-  top: 8px;
-  right: 8px;
-  width: 300px;
-  max-width: calc(100% - 16px);
+  right: 4px;
+  width: 252px;
+  max-width: calc(100% - 8px);
+  overflow: auto;
   background: #ece9d8;
   border: 1px solid #716f64;
   box-shadow: 2px 2px 6px rgba(0, 0, 0, 0.35);
@@ -1464,7 +1464,13 @@ img[src*="terminal.png"] {
 }
 .xp-caption-drag {
   position: absolute;
-  inset-inline: 0;
+  inset: 0 auto 0 0;
+  width: 26px;
+  display: grid;
+  place-items: center;
+  color: white;
+  font: bold 18px Arial;
+  border-right: 1px dotted #fff8;
   touch-action: none;
   cursor: ns-resize;
 }
@@ -1507,25 +1513,19 @@ img[src*="terminal.png"] {
 .xp-paint__captionbar {
   display: flex;
   align-items: center;
-  gap: 8px;
-  flex-shrink: 0;
-  padding: 4px 8px;
-  background: #ece9d8;
-  border-top: 1px solid #aca899;
-  font-size: 11px;
-  color: #333;
+  padding: 0 4px 4px;
+  gap: 3px;
 }
-.xp-paint__captionbar textarea {
-  flex: 1;
-  min-width: 0;
-  resize: vertical;
-  padding: 3px 6px;
-  font-size: 12px;
-  border: 1px solid #7f9db9;
-  background: #fff;
-  color: #111;
-  outline: none;
+.xp-paint__captionbar input { min-width: 0; flex: 1; }
+.xp-paint__captionbar button {
+  border: 1px solid #716f64;
+  background: linear-gradient(#fff, #e3e0cf);
+  border-radius: 2px;
+  padding: 0 6px;
+  height: 25px;
+  cursor: pointer;
 }
+.xp-paint__captionbar button:last-child { border-color: #145acd; font-weight: bold; }
 .xp-paint__colors {
   display: flex;
   align-items: center;
@@ -2322,7 +2322,7 @@ img[src*="terminal.png"] {
 
 /* Camera and Paint share a stable video element and the same XP controls. */
 .xp-cam__main { display: flex; flex: 1; min-height: 210px; }
-.xp-cam__toolbar, .xp-paint__colors, .xp-paint__captionbar {
+.xp-cam__toolbar, .xp-paint__colors {
   color: #111;
   font-size: 11px;
   gap: 5px;
@@ -2330,7 +2330,9 @@ img[src*="terminal.png"] {
 }
 .xp-cam__toolbar select {
   height: 30px;
-  max-width: min(100%, 170px);
+  max-width: min(100%, 145px);
+  font: inherit;
+  color: inherit;
   background: white;
   border: 1px solid #7f9db9;
 }
@@ -2339,16 +2341,38 @@ img[src*="terminal.png"] {
 :is(.xp-cam, .xp-paint) :focus-visible { outline: 2px solid #145acd; outline-offset: -2px; }
 .xp-cam__off { overflow: auto; justify-content: safe center; }
 .xp-cam__count { color: #494949; }
-.xp-caption-editor {
-  position: relative;
-  flex: none;
-  padding: 4px 0 4px 310px;
-  min-height: 76px;
-  background: #c8c7ba;
+.xp-cam__toolbar select[aria-label="Switch camera"] { width: 106px; }
+.xp-cam__toolbar [role=status]:not(.sr-only) { margin-left: auto; }
+.xp-cam__toolbar .xp-cam__count { flex: none; }
+@container xpwin (min-width: 46rem) {
+  .xp-cam__toolbar .xp-cam__count { white-space: normal; width: 65px; }
+  .xp-win-body :is(.xp-cam, .xp-paint) .cmd { padding-inline: 5px; }
 }
-.xp-caption-editor .xp-paint__fonts { top: 4px; left: 4px; right: auto; }
-.xp-paint__captionbar textarea { flex: 1 1 135px; }
-.xp-paint__captionbar input { width: 94px; }
+.xp-caption-strip {
+  position: absolute;
+  inset-inline: 0;
+}
+.xp-caption-strip textarea, .xp-caption-strip button {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  border-radius: 0;
+  cursor: text;
+  background: transparent;
+}
+.xp-caption-strip textarea {
+  resize: none;
+  color-scheme: dark;
+  padding: 8px 28px;
+  text-align: center;
+  background: rgba(0,0,0,.58);
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.xp-caption-strip textarea::placeholder { color: #fff; opacity: .8; }
+.xp-paint .xp-caption-strip textarea:focus-visible { outline: 1px dotted #fffa; outline-offset: -1px; }
+.xp-ink { width: 84px; }
 .xp-paint__colors .xp-paint__swatches { flex: 1 1 240px; grid-template-columns: repeat(14, minmax(12px, 1fr)); max-width: 390px; grid-template-rows: repeat(2, 20px); }
 .xp-photo-open { display: block; width: 100%; padding: 0; cursor: pointer; }
 .xp-photo {
@@ -2364,8 +2388,6 @@ img[src*="terminal.png"] {
 .xp-photo img { width: 100%; height: auto; max-height: 70dvh; object-fit: contain; background: #111; }
 .xp-photo a, .xp-photo button { cursor: pointer; text-decoration: underline; padding: 4px; }
 @container xpwin (max-width: 37rem) {
-  .xp-caption-editor { padding: 66px 0 0; }
-  .xp-paint__captionbar { padding: 4px; }
   .xp-cam__toolbar { padding: 4px; }
 }
 @container xpwin (max-width: 20rem) {
@@ -2376,7 +2398,7 @@ img[src*="terminal.png"] {
   box-shadow: inset 1px 1px 3px #507399 !important;
 }
 .xp-paint__side > * { flex-shrink: 0; }
-.xp-paint__fonts-row { flex-wrap: wrap; }
+.xp-paint__fonts-row select:last-of-type { width: 46px; }
 .xp-paint__fonts-title button { min-width: 24px; }
 .xp-cam__shot button, .xp-cam__shot a { min-height: 24px; }
 .xp-cam__strip { max-height: none; }

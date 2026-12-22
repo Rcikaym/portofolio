@@ -4,32 +4,57 @@ export function layoutCaption(text: string, width: number, height: number, posit
   face: string, size: number, bold: boolean, italic: boolean, color: string) {
   if (!text.trim() || !width || !height) return null;
   const measure = document.createElement("canvas").getContext("2d")!;
-  const font = `${italic ? "italic " : ""}${bold ? "bold " : ""}${size}px "${face}", sans-serif`;
-  measure.font = font;
-  const lines: string[] = [];
   const segments = typeof Intl.Segmenter === "function" ?
     new Intl.Segmenter(undefined, { granularity: "grapheme" }) : null;
-  for (const paragraph of text.split("\n")) {
-    let line = "";
-    for (const word of paragraph.split(/(\s+)/)) {
-      if (line && measure.measureText(line + word).width > width - 24) {
-        lines.push(line.trimEnd());
-        line = "";
-      }
-      if (!line && !word.trim()) continue;
-      for (const ch of segments ? Array.from(segments.segment(word), s => s.segment) : Array.from(word)) {
-        if (line && measure.measureText(line + ch).width > width - 24) {
-          lines.push(line);
-          line = "";
+  const paragraphs = text.split("\n").map(p => p.split(/(\s+)/));
+  const available = Math.max(1, width - 56);
+
+  function wrap(px: number) {
+    const font = `${italic ? "italic " : ""}${bold ? "bold " : ""}${px}px "${face}", sans-serif`;
+    measure.font = font;
+    const lines: string[] = [];
+    for (const words of paragraphs) {
+      let line = "";
+      for (const word of words) {
+        if (measure.measureText(line + word).width <= available) {
+          line += word;
+          continue;
         }
-        line += ch;
+        if (line.trim()) lines.push(line.trimEnd());
+        line = "";
+        if (!word.trim()) continue;
+        const chars = segments ? Array.from(segments.segment(word), s => s.segment) : Array.from(word);
+        for (const ch of chars) {
+          if (line && measure.measureText(line + ch).width > available) {
+            lines.push(line);
+            line = "";
+          }
+          line += ch;
+        }
       }
+      lines.push(line.trimEnd());
     }
-    lines.push(line.trimEnd());
+    const leading = px * 1.35;
+    return { font, lines, leading, natural: leading * lines.length + 16, px };
   }
-  const leading = size * 1.35;
-  const natural = leading * lines.length + 16;
-  const fit = Math.min(1, height / natural);
+
+  // Reflow before shrinking. Exceptionally dense text stays scrollable in the editor.
+  const limit = height * .34;
+  let best = wrap(size);
+  if (best.natural > limit) {
+    let low = Math.min(12, size), high = size - 1;
+    best = wrap(low);
+    while (low <= high) {
+      const mid = Math.floor((low + high) / 2);
+      const candidate = wrap(mid);
+      if (candidate.natural <= limit) {
+        best = candidate;
+        low = mid + 1;
+      } else high = mid - 1;
+    }
+  }
+  const { font, leading, lines, natural, px } = best;
+  const fit = Math.min(1, limit / natural);
   const bar = natural * fit;
   const top = Math.max(0, Math.min(height - bar, position * height - bar / 2));
   function render(ctx: Context) {
@@ -45,7 +70,7 @@ export function layoutCaption(text: string, width: number, height: number, posit
     lines.forEach((line, i) => ctx.fillText(line, 0, 8 + leading * (i + 0.5), width - 20));
     ctx.restore();
   }
-  return { render, top, bar, fit };
+  return { render, top, bar, fit, font, leading, px };
 }
 
 // CSS object-fit: cover with a centered transform, expressed in source pixels.
