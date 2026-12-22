@@ -88,8 +88,8 @@ function makeWindow(app: XpAppId, path: string | undefined, z: number, n: number
       return {
         ...base,
         title: "Camera",
-        w: 560,
-        h: 480,
+        w: 780,
+        h: 740,
       };
   }
 }
@@ -417,7 +417,7 @@ export function XpDesktop({ initial = "welcome" }: { initial?: XpInitial }) {
                 onOpenFile={openFile}
               />
             )}
-            {w.app === "camera" ? <CameraApp /> : null}
+            {w.app === "camera" ? <CameraApp active={activeId === w.id} /> : null}
           </WindowFrame>
           );
         })}

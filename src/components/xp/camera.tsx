@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type PointerEvent as PaintPointerEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   Eraser,
   Ellipse,
@@ -16,14 +16,17 @@ import {
   ZoomIn,
   type LucideIcon,
 } from "lucide-react";
-import NextImage from "next/image";
+import { useCamera } from "./use-camera";
+import { usePaint } from "./use-paint";
+import { compose, layoutCaption } from "./composition";
+import { Gallery, usePhotos } from "./gallery";
 
 /* ---------- Camera: on-device webcam viewfinder + snapshots ----------
  * Everything stays in this browser: shots live in memory for the session,
  * nothing is uploaded. The permission prompt appears only after the user
  * presses "Turn on camera". */
 
-type FacingMode = "user" | "environment";
+
 
 type PaintTool = { id: string; label: string; hint: string; Icon: LucideIcon };
 
@@ -51,564 +54,130 @@ const PAINT_COLORS = [
 
 const BRUSH_SIZES = [3, 7, 12];
 
-type DrawPoint = { x: number; y: number };
-
-export function CameraApp() {
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const streamRef = useRef<MediaStream | null>(null);
-  const [status, setStatus] = useState<"off" | "live" | "denied" | "unsupported">("off");
-  const [facing, setFacing] = useState<FacingMode>("user");
-  const [shots, setShots] = useState<string[]>([]);
-  const [view, setView] = useState<"camera" | "paint">("camera");
+export function CameraApp({ active }: { active: boolean }) {
+  const { video: videoRef, streamRef, generation, ...cam } = useCamera(active);
+  const gallery = usePhotos();
+  const [paint, setPaint] = useState(false);
   const [tool, setTool] = useState("pencil");
   const [fg, setFg] = useState("#000000");
   const [bg, setBg] = useState("#FFFFFF");
+  const [background, setBackground] = useState(false);
+  const [filled, setFilled] = useState(false);
   const [caption, setCaption] = useState("");
+  const [color, setColor] = useState("#FFFFFF");
+  const [position, setPosition] = useState(.74);
+  const drag = useRef<{ id: number; offset: number } | null>(null);
   const [fontFamily, setFontFamily] = useState("Arial");
   const [fontSize, setFontSize] = useState(18);
   const [fontBold, setFontBold] = useState(false);
   const [fontItalic, setFontItalic] = useState(false);
   const [cursor, setCursor] = useState<string | null>(null);
-  const [dims, setDims] = useState<{ w: number; h: number } | null>(null);
   const [mirrored, setMirrored] = useState(true);
   const [brushSize, setBrushSize] = useState(7);
-  const drawRef = useRef<HTMLCanvasElement | null>(null);
-  const savedArt = useRef<string | null>(null);
-  const snapRef = useRef<HTMLCanvasElement | null>(null);
-  const strokeRef = useRef<{
-    drawing: boolean;
-    lastX: number;
-    lastY: number;
-    startX: number;
-    startY: number;
-  }>({ drawing: false, lastX: 0, lastY: 0, startX: 0, startY: 0 });
+  const [zoom, setZoom] = useState(1);
+  const [delay, setDelay] = useState(0);
+  const [count, setCount] = useState(0);
+  const countdown = useRef<number | undefined>(undefined);
 
-  // A pending permission request may resolve after closing or switching cameras.
-  const request = useRef(0);
-  const stop = useCallback(() => {
-    request.current += 1;
-    streamRef.current?.getTracks().forEach((t) => t.stop());
-    streamRef.current = null;
+  const captionRef = useRef<HTMLCanvasElement>(null);
+  const text = paint && tool === "text";
+  const live = cam.live && active;
+  const available = live && !cam.pending && !gallery.busy;
+  const { drawRef, ...art } = usePaint(live && paint, tool, brushSize, fg, setFg, filled ? bg : null);
+  const { w, h, scale } = art.size;
+  const activeTool = PAINT_TOOLS.find(t => t.id === tool)!;
+  const layout = useMemo(() => layoutCaption(caption, w, h, position, fontFamily, fontSize,
+    fontBold, fontItalic, color), [caption, w, h, position, fontFamily, fontSize, fontBold, fontItalic, color]);
+  useLayoutEffect(() => {
+    const c = captionRef.current;
+    if (!c || !layout) return;
+    const ctx = c.getContext("2d")!;
+    ctx.setTransform(c.width / w, 0, 0, c.height / h, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    layout.render(ctx);
+  }, [layout, w, h, scale, paint, live]);
+
+  const cancel = useCallback(() => {
+    window.clearInterval(countdown.current);
+    countdown.current = undefined;
+    setCount(0);
   }, []);
-
-  // Release the camera when the window closes.
-  useEffect(() => stop, [stop]);
-
-  const enable = useCallback(
-    async (mode: FacingMode) => {
-      if (!navigator.mediaDevices?.getUserMedia) {
-        setStatus("unsupported");
-        return;
-      }
-      stop();
-      const token = request.current;
-      try {
-        const s = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: mode },
-          audio: false,
-        });
-        if (token !== request.current) {
-          s.getTracks().forEach((track) => track.stop());
-          return;
-        }
-        streamRef.current = s;
-        if (videoRef.current) videoRef.current.srcObject = s;
-        setStatus("live");
-      } catch {
-        if (token === request.current) setStatus("denied");
-      }
-    },
-    [stop],
-  );
-
-  // Re-attaches the live stream whenever a video node mounts — the camera
-  // and paint views each render their own <video>, only one at a time.
-  const attachVideo = useCallback((node: HTMLVideoElement | null) => {
-    videoRef.current = node;
-    if (node && streamRef.current) node.srcObject = streamRef.current;
-  }, []);
-
-  const capture = useCallback(async () => {
-    const v = videoRef.current;
-    if (!v || !v.videoWidth) return;
-    const c = document.createElement("canvas");
-    c.width = v.videoWidth;
-    c.height = v.videoHeight;
-    const ctx = c.getContext("2d");
-    if (!ctx) return;
-    // What-you-see-is-what-you-save: mirror the snapshot too when enabled.
-    ctx.save();
-    if (mirrored) {
-      ctx.translate(c.width, 0);
-      ctx.scale(-1, 1);
-    }
-    ctx.drawImage(v, 0, 0);
-    ctx.restore();
-    // Paint layer on top of the feed (visible canvas, or saved snapshot).
-    const art = drawRef.current;
-    if (art && art.width > 1 && art.height > 1) {
-      ctx.drawImage(art, 0, 0, c.width, c.height);
-    } else if (savedArt.current) {
-      try {
-        const img = await new Promise<HTMLImageElement>((resolve, reject) => {
-          const im = new Image();
-          im.onload = () => resolve(im);
-          im.onerror = () => reject(new Error("art load failed"));
-          im.src = savedArt.current as string;
-        });
-        ctx.drawImage(img, 0, 0, c.width, c.height);
-      } catch {
-        /* art unavailable — ship the bare frame */
-      }
-    }
-    const text = caption.trim();
-    if (text) {
-      const fs = Math.max(8, fontSize);
-      ctx.font = `${fontItalic ? "italic " : ""}${fontBold ? "bold " : ""}${fs}px ${fontFamily}, sans-serif`;
-      const pad = Math.round(fs * 0.6);
-      const tw = ctx.measureText(text).width;
-      const barH = fs + pad * 2;
-      ctx.fillStyle = "rgba(0,0,0,0.55)";
-      ctx.fillRect(0, c.height - barH, tw + pad * 2, barH);
-      ctx.fillStyle = fg;
-      ctx.textBaseline = "top";
-      ctx.fillText(text, pad, c.height - barH + pad);
-    }
-    setShots((prev) => [c.toDataURL("image/png"), ...prev].slice(0, 12));
-  }, [caption, fg, fontBold, fontFamily, fontItalic, fontSize, mirrored]);
-
-  const switchCamera = useCallback(() => {
-    const next: FacingMode = facing === "user" ? "environment" : "user";
-    setFacing(next);
-    void enable(next);
-  }, [enable, facing]);
-
-  /* Mirror is deliberately discreet: no dedicated button. Toggle by
-   * double-clicking the preview/canvas, clicking the dimensions readout,
-   * or pressing M while focus is inside this window. */
-  const rootRef = useRef<HTMLDivElement | null>(null);
-  const toggleMirror = useCallback(() => setMirrored((m) => !m), []);
-
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.metaKey || e.ctrlKey || e.altKey) return;
-      if (e.key.toLowerCase() !== "m") return;
-      const t = e.target as HTMLElement | null;
-      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA")) return;
-      if (!rootRef.current?.contains(document.activeElement)) return;
+    if (live) return cancel;
+  }, [live, cancel]);
+
+  function capture() {
+    const video = videoRef.current;
+    if (!available || document.hidden || !video || !streamRef.current?.active) return;
+    const frame = compose(video, mirrored, zoom, paint ? drawRef.current : null, layout);
+    if (frame) gallery.save(frame);
+  }
+  const timedCapture = useRef(capture);
+  useLayoutEffect(() => { timedCapture.current = capture; });
+  function shutter() {
+    if (countdown.current !== undefined) return cancel();
+    if (!delay) return capture();
+    const token = generation.current;
+    let left = delay;
+    setCount(left);
+    countdown.current = window.setInterval(() => {
+      if (token !== generation.current || document.hidden) return cancel();
+      if (--left > 0) return setCount(left);
+      cancel();
+      timedCapture.current();
+    }, 1000);
+  }
+  const toggleMirror = () => setMirrored(m => !m);
+  const cycleZoom = () => setZoom(z => z === 2 ? 1 : z + .5);
+  const changeTool = (id: string) => {
+    setTool(id);
+    setBackground(false);
+    if (id === "magnifier") cycleZoom();
+  };
+  const onKey = (e: React.KeyboardEvent) => {
+    if (!active || e.altKey || (e.target as HTMLElement).closest("textarea,input,select,dialog,[contenteditable]")) return;
+    const key = e.key.toLowerCase();
+    if (e.metaKey || e.ctrlKey) {
+      if (!paint || (key !== "z" && key !== "y")) return;
       e.preventDefault();
-      setMirrored((m) => !m);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
-
-  const focusRoot = useCallback(() => {
-    rootRef.current?.focus({ preventScroll: true });
-  }, []);
-
-  /* ---------- Paint drawing engine: transparent layer over the feed ---------- */
-
-  const isShapeTool = (id: string) =>
-    id === "line" || id === "rect" || id === "ellipse" || id === "roundrect";
-
-  // Sizes the visible drawing canvas to its wrapper (crisp on hidpi),
-  // preserving existing strokes across resizes.
-  const fitDrawCanvas = (node: HTMLCanvasElement) => {
-    const wrap = node.parentElement;
-    const dpr = Math.min(2, typeof window !== "undefined" ? window.devicePixelRatio || 1 : 1);
-    const w = wrap?.clientWidth ?? 0;
-    const h = wrap?.clientHeight ?? 0;
-    if (w < 2 || h < 2) return null;
-    const bw = Math.round(w * dpr);
-    const bh = Math.round(h * dpr);
-    const ctx = node.getContext("2d");
-    if (!ctx) return null;
-    if (node.width !== bw || node.height !== bh) {
-      let prev: HTMLCanvasElement | null = null;
-      if (node.width > 0 && node.height > 0) {
-        prev = document.createElement("canvas");
-        prev.width = node.width;
-        prev.height = node.height;
-        prev.getContext("2d")?.drawImage(node, 0, 0);
-      }
-      node.width = bw;
-      node.height = bh;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      if (prev) ctx.drawImage(prev, 0, 0, w, h);
-    } else {
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    }
-    return { ctx, w, h, dpr };
+      art.travel(key === "y" || e.shiftKey ? 1 : -1);
+    } else if (key === "m") toggleMirror();
   };
-
-  // Mounted afresh each time Paint mode opens: size it and restore strokes
-  // saved when leaving Paint mode.
-  const drawAttach = useCallback((node: HTMLCanvasElement | null) => {
-    drawRef.current = node;
-    if (!node) return;
-    fitDrawCanvas(node);
-    const saved = savedArt.current;
-    if (saved) {
-      savedArt.current = null;
-      const img = new Image();
-      img.onload = () => {
-        const fit = fitDrawCanvas(node);
-        if (fit) fit.ctx.drawImage(img, 0, 0, fit.w, fit.h);
-      };
-      img.src = saved;
-    }
-  }, []);
-
-  const snapshotDraw = () => {
-    const node = drawRef.current;
-    if (!node || node.width < 2) return;
-    let snap = snapRef.current;
-    if (!snap) {
-      snap = document.createElement("canvas");
-      snapRef.current = snap;
-    }
-    snap.width = node.width;
-    snap.height = node.height;
-    snap.getContext("2d")?.drawImage(node, 0, 0);
-  };
-
-  const restoreDraw = () => {
-    const node = drawRef.current;
-    const snap = snapRef.current;
-    if (!node || !snap || snap.width < 2) return;
-    const fit = fitDrawCanvas(node);
-    if (!fit) return;
-    // Replace the last preview, including pixels that were transparent.
-    fit.ctx.clearRect(0, 0, fit.w, fit.h);
-    fit.ctx.drawImage(snap, 0, 0, fit.w, fit.h);
-  };
-
-  const paintStroke = (
-    ctx: CanvasRenderingContext2D,
-    color: string,
-    width: number,
-    composite: GlobalCompositeOperation,
-    from: DrawPoint,
-    to: DrawPoint,
-  ) => {
-    ctx.save();
-    ctx.globalCompositeOperation = composite;
-    ctx.strokeStyle = color;
-    ctx.lineWidth = width;
-    ctx.lineCap = "round";
-    ctx.lineJoin = "round";
-    ctx.beginPath();
-    ctx.moveTo(from.x, from.y);
-    ctx.lineTo(to.x, to.y);
-    ctx.stroke();
-    ctx.restore();
-  };
-
-  const sprayPaint = (ctx: CanvasRenderingContext2D, x: number, y: number, radius: number, color: string) => {
-    ctx.save();
-    ctx.fillStyle = color;
-    const n = 12 + radius * 4;
-    for (let i = 0; i < n; i += 1) {
-      const a = Math.random() * Math.PI * 2;
-      const d = Math.sqrt(Math.random()) * radius;
-      ctx.fillRect(x + Math.cos(a) * d, y + Math.sin(a) * d, 1.5, 1.5);
-    }
-    ctx.restore();
-  };
-
-  const paintShape = (ctx: CanvasRenderingContext2D, kind: string, a: DrawPoint, b: DrawPoint) => {
-    const x = Math.min(a.x, b.x);
-    const y = Math.min(a.y, b.y);
-    const w = Math.abs(a.x - b.x);
-    const h = Math.abs(a.y - b.y);
-    ctx.save();
-    ctx.strokeStyle = fg;
-    ctx.lineWidth = Math.max(2, brushSize);
-    ctx.beginPath();
-    if (kind === "line") {
-      ctx.moveTo(a.x, a.y);
-      ctx.lineTo(b.x, b.y);
-    } else if (kind === "ellipse") {
-      ctx.ellipse(x + w / 2, y + h / 2, Math.max(0.5, w / 2), Math.max(0.5, h / 2), 0, 0, Math.PI * 2);
-    } else if (kind === "roundrect") {
-      const r = Math.min(12, w / 4, h / 4);
-      const withRound = ctx as CanvasRenderingContext2D & {
-        roundRect?: (x: number, y: number, w: number, h: number, r: number) => void;
-      };
-      if (typeof withRound.roundRect === "function") withRound.roundRect(x, y, w, h, r);
-      else ctx.rect(x, y, w, h);
-    } else {
-      ctx.rect(x, y, w, h);
-    }
-    ctx.stroke();
-    ctx.restore();
-  };
-
-  const floodFill = (
-    ctx: CanvasRenderingContext2D,
-    bw: number,
-    bh: number,
-    sx: number,
-    sy: number,
-    hex: string,
-  ) => {
-    const img = ctx.getImageData(0, 0, bw, bh);
-    const d = img.data;
-    const fr = parseInt(hex.slice(1, 3), 16);
-    const fgC = parseInt(hex.slice(3, 5), 16);
-    const fb = parseInt(hex.slice(5, 7), 16);
-    const at = (x: number, y: number) => (y * bw + x) * 4;
-    if (sx < 0 || sy < 0 || sx >= bw || sy >= bh) return;
-    const si = at(sx, sy);
-    const tr = d[si];
-    const tg = d[si + 1];
-    const tb = d[si + 2];
-    const ta = d[si + 3];
-    const tol = 48;
-    const isTarget = (i: number) =>
-      Math.abs(d[i] - tr) <= tol &&
-      Math.abs(d[i + 1] - tg) <= tol &&
-      Math.abs(d[i + 2] - tb) <= tol &&
-      Math.abs(d[i + 3] - ta) <= tol;
-    if (Math.abs(tr - fr) <= tol && Math.abs(tg - fgC) <= tol && Math.abs(tb - fb) <= tol && ta > 200) {
-      return;
-    }
-    // Mark pixels when queued. Each pixel is visited at most once, even
-    // when several neighbours lead to it on a large transparent canvas.
-    const stack = new Uint32Array(bw * bh);
-    let size = 0;
-    const enqueue = (i: number) => {
-      if (!isTarget(i)) return;
-      d[i] = fr;
-      d[i + 1] = fgC;
-      d[i + 2] = fb;
-      d[i + 3] = 255;
-      stack[size++] = i;
-    };
-    enqueue(si);
-    const stride = bw * 4;
-    while (size > 0) {
-      const i = stack[--size];
-      const column = i % stride;
-      if (column > 0) enqueue(i - 4);
-      if (column + 4 < stride) enqueue(i + 4);
-      if (i >= stride) enqueue(i - stride);
-      if (i + stride < d.length) enqueue(i + stride);
-    }
-    ctx.putImageData(img, 0, 0);
-  };
-
-  const pickColor = (ctx: CanvasRenderingContext2D, bw: number, bh: number, sx: number, sy: number) => {
-    const x = Math.min(bw - 1, Math.max(0, sx));
-    const y = Math.min(bh - 1, Math.max(0, sy));
-    const px = ctx.getImageData(x, y, 1, 1).data;
-    if (px[3] < 16) return;
-    const toHex = (v: number) => v.toString(16).padStart(2, "0");
-    setFg(`#${toHex(px[0])}${toHex(px[1])}${toHex(px[2])}`);
-  };
-
-  const drawPos = (e: PaintPointerEvent<HTMLCanvasElement>): DrawPoint => {
-    const r = e.currentTarget.getBoundingClientRect();
-    return { x: e.clientX - r.left, y: e.clientY - r.top };
-  };
-
-  const onDrawDown = (e: PaintPointerEvent<HTMLCanvasElement>) => {
-    if (!live || e.button !== 0 || tool === "text" || tool === "magnifier") return;
-    e.preventDefault();
-    const node = drawRef.current;
-    if (!node) return;
-    const fit = fitDrawCanvas(node);
-    if (!fit) return;
-    try {
-      node.setPointerCapture(e.pointerId);
-    } catch {
-      /* noop */
-    }
-    const p = drawPos(e);
-    if (tool === "fill") {
-      floodFill(
-        fit.ctx,
-        node.width,
-        node.height,
-        Math.floor(p.x * fit.dpr),
-        Math.floor(p.y * fit.dpr),
-        fg,
-      );
-      return;
-    }
-    if (tool === "picker") {
-      pickColor(
-        fit.ctx,
-        node.width,
-        node.height,
-        Math.floor(p.x * fit.dpr),
-        Math.floor(p.y * fit.dpr),
-      );
-      return;
-    }
-    snapshotDraw();
-    strokeRef.current = { drawing: true, lastX: p.x, lastY: p.y, startX: p.x, startY: p.y };
-    if (tool === "airbrush") sprayPaint(fit.ctx, p.x, p.y, brushSize, fg);
-  };
-
-  const onDrawMove = (e: PaintPointerEvent<HTMLCanvasElement>) => {
-    const s = strokeRef.current;
-    if (!s.drawing || !live) return;
-    e.preventDefault();
-    const node = drawRef.current;
-    if (!node) return;
-    const fit = fitDrawCanvas(node);
-    if (!fit) return;
-    const p = drawPos(e);
-    if (isShapeTool(tool)) {
-      restoreDraw();
-      paintShape(fit.ctx, tool, { x: s.startX, y: s.startY }, p);
-      return;
-    }
-    if (tool === "airbrush") {
-      sprayPaint(fit.ctx, p.x, p.y, brushSize, fg);
-      s.lastX = p.x;
-      s.lastY = p.y;
-      return;
-    }
-    const width = tool === "eraser" ? brushSize * 2 : tool === "brush" ? brushSize : 2;
-    paintStroke(fit.ctx, fg, width, tool === "eraser" ? "destination-out" : "source-over", { x: s.lastX, y: s.lastY }, p);
-    s.lastX = p.x;
-    s.lastY = p.y;
-  };
-
-  const endStroke = (e: PaintPointerEvent<HTMLCanvasElement>) => {
-    const s = strokeRef.current;
-    if (!s.drawing) return;
-    s.drawing = false;
-    if (isShapeTool(tool) && live) {
-      const node = drawRef.current;
-      if (!node) return;
-      const fit = fitDrawCanvas(node);
-      if (!fit) return;
-      const p = drawPos(e);
-      restoreDraw();
-      paintShape(fit.ctx, tool, { x: s.startX, y: s.startY }, p);
-    }
-  };
-
-  const clearDrawing = () => {
-    const node = drawRef.current;
-    if (node) {
-      const fit = fitDrawCanvas(node);
-      fit?.ctx.clearRect(0, 0, fit.w, fit.h);
-    }
-    savedArt.current = null;
-  };
-
-  // Drawings survive mode switches via a saved snapshot (no remount loss).
-  const goPaint = () => setView("paint");
-  const goCamera = () => {
-    const node = drawRef.current;
-    if (node && node.width > 1) {
-      try {
-        savedArt.current = node.toDataURL("image/png");
-      } catch {
-        savedArt.current = null;
-      }
-    }
-    setView("camera");
-  };
-
-  const live = status === "live";
-  const activeTool = PAINT_TOOLS.find((t) => t.id === tool) ?? PAINT_TOOLS[0];
-  const zoomed = view === "paint" && tool === "magnifier" && live;
-  const camVideoClass = ["xp-cam__video", live ? "" : "is-hidden", mirrored ? "is-mirror" : ""]
-    .filter(Boolean)
-    .join(" ");
-  const paintVideoClass = ["xp-paint__video", zoomed ? "is-zoom" : "", mirrored ? "is-mirror" : ""]
-    .filter(Boolean)
-    .join(" ");
-
-  const videoEl = (className: string) => (
-    <video
-      ref={attachVideo}
-      className={className}
-      autoPlay
-      playsInline
-      muted
-      aria-label="Camera preview"
-      title={mirrored ? "Mirror is on — double-click for true view" : "Mirror is off — double-click for selfie view"}
-      onDoubleClick={toggleMirror}
-      onLoadedMetadata={(e) => {
-        const v = e.currentTarget;
-        setDims({ w: v.videoWidth, h: v.videoHeight });
-      }}
-    />
+  const controls = (
+    <div className="xp-cam__toolbar" role="group" aria-label="Camera controls">
+      <button className="cmd" disabled={!available && !count} onClick={shutter}>{count ? "Cancel timer" : "Capture"}</button>
+      <select aria-label="Capture timer" value={delay} disabled={!!count} onChange={e => setDelay(+e.target.value)}>
+        {[0, 3, 5, 10].map(n => <option key={n} value={n}>{n ? n + " sec" : "Timer off"}</option>)}
+      </select>
+      {(live || cam.pending || cam.starting) && <button className="cmd" onClick={() => { cancel(); cam.stop(); }}>Turn off camera</button>}
+      <button className="cmd" onClick={() => { cancel(); setPaint(!paint); }}>{paint ? "Camera mode" : "Paint mode"}</button>
+      <select aria-label="Preferred resolution" title="Preferred resolution, if available" value={cam.quality}
+        disabled={cam.pending} onChange={e => {
+          cancel();
+          if (live) void cam.enable(cam.device, +e.target.value);
+          else cam.setQuality(+e.target.value);
+        }}>
+        <option value="480">Standard</option><option value="720">HD</option><option value="1080">Full HD</option>
+      </select>
+      {cam.devices.length > 1 ? <select aria-label="Switch camera" value={cam.device}
+        onChange={e => { cancel(); void cam.enable(e.target.value); }}>
+        {cam.devices.map((d, i) => <option key={d.deviceId} value={d.deviceId}>{d.label || `Camera ${i + 1}`}</option>)}
+      </select> : <button className="cmd" disabled>{live ? "No other cameras" : "Switch camera"}</button>}
+      <button className="cmd" onClick={toggleMirror} aria-label="Toggle mirror" aria-pressed={mirrored} title="Toggle mirror (M)">
+        ⇋ {mirrored ? "Mirrored" : "Normal"}
+      </button>
+      <button className="cmd" onClick={() => setZoom(1)} disabled={zoom === 1} aria-label="Reset zoom">{zoom}×</button>
+      <span role="status">{cam.pending ? "Requesting camera…" : live ? cam.dimensions : "Camera off"}</span>
+      <span className="xp-cam__count">{gallery.photos.length}/12 · session only</span>
+      {live && cam.error && <span role="alert">{cam.error}</span>}
+      <span className="sr-only" role="status">{gallery.message}</span>
+    </div>
   );
 
-  const offStates = () => (
-    <>
-      {status === "off" ? (
-        <>
-          <p className="xp-cam__nosignal">No signal</p>
-          <button type="button" className="cmd" onClick={() => void enable(facing)}>
-            Turn on camera
-          </button>
-          <p className="xp-cam__note">
-            Uses your webcam on this device only. Nothing is uploaded.
-          </p>
-        </>
-      ) : null}
-      {status === "denied" ? (
-        <>
-          <p className="xp-cam__nosignal">Camera blocked</p>
-          <p className="xp-cam__note">
-            Access was denied. Allow the camera in the browser prompt,
-            then try again.
-          </p>
-          <button type="button" className="cmd" onClick={() => void enable(facing)}>
-            Try again
-          </button>
-        </>
-      ) : null}
-      {status === "unsupported" ? (
-        <p className="xp-cam__note">This browser can’t access a camera.</p>
-      ) : null}
-    </>
-  );
-
-  const strip = (compact = false) =>
-    shots.length > 0 ? (
-      <div
-        className={compact ? "xp-cam__strip is-compact" : "xp-cam__strip"}
-        role="list"
-        aria-label="Captured photos"
-      >
-        {shots.map((src, i) => (
-          <figure key={`${i}-${src.slice(-16)}`} className="xp-cam__shot" role="listitem">
-            <NextImage unoptimized width={96} height={54} src={src} alt={`Capture ${shots.length - i}`} />
-            <figcaption>
-              <a href={src} download={`capture-${shots.length - i}.png`}>
-                Save
-              </a>
-              <button
-                type="button"
-                onClick={() => setShots((prev) => prev.filter((s) => s !== src))}
-              >
-                Delete
-              </button>
-            </figcaption>
-          </figure>
-        ))}
-      </div>
-    ) : null;
-
-  if (view === "paint") {
-    return (
-      <div
-        className="xp-paint xp-mode-swap"
-        ref={rootRef}
-        tabIndex={-1}
-        onPointerDown={focusRoot}
-      >
-        <div className="xp-paint__main">
+  return (
+    <div className={paint ? "xp-paint xp-mode-swap" : "xp-cam xp-mode-swap"} tabIndex={-1} onKeyDown={onKey}>
+      <div className={paint ? "xp-paint__main" : "xp-cam__main"}>
+        {paint && (
           <div className="xp-paint__side">
             <div className="xp-paint__tools" role="toolbar" aria-label="Paint toolbox">
               {PAINT_TOOLS.map((t) => (
@@ -619,7 +188,7 @@ export function CameraApp() {
                   title={`${t.label} — ${t.hint}`}
                   aria-label={t.label}
                   aria-pressed={tool === t.id}
-                  onClick={() => setTool(t.id)}
+                  onClick={() => changeTool(t.id)}
                 >
                   <t.Icon size={15} strokeWidth={2} aria-hidden="true" />
                 </button>
@@ -641,40 +210,67 @@ export function CameraApp() {
               ))}
             </div>
           </div>
-          <div
-            className="xp-paint__canvaswrap"
-            onDoubleClick={toggleMirror}
+
+        )}
+        <div className={paint ? "xp-paint__canvaswrap" : "xp-cam__finder"}>
+          <video ref={videoRef} className={paint ? "xp-paint__video" : "xp-cam__video"}
+            muted playsInline autoPlay aria-label="Camera preview"
+            style={{ transform: `scale(${mirrored ? -zoom : zoom}, ${zoom})` }}
+            onPlaying={cam.ready} onLoadedData={cam.ready} onResize={cam.ready}
+            onError={() => cam.stop("Preview failed. Reconnect the camera and retry.")}
             title={mirrored ? "Mirror is on — double-click for true view" : "Mirror is off — double-click for selfie view"}
-          >
-            {live
-              ? videoEl(paintVideoClass)
-              : (
-                <div className="xp-cam__off" role="status">
-                  {offStates()}
-                </div>
-              )}
-            <canvas
-              ref={drawAttach}
-              className={live ? "xp-paint__draw is-live" : "xp-paint__draw"}
-              role="img"
-              aria-label={live
-                ? `Drawing layer. ${activeTool.label} selected. ${activeTool.hint}`
-                : "Drawing layer. Turn on the camera to draw."}
-              onPointerDown={onDrawDown}
-              onPointerMove={(e) => {
-                const r = e.currentTarget.getBoundingClientRect();
-                setCursor(`${Math.round(e.clientX - r.left)},${Math.round(e.clientY - r.top)}`);
-                onDrawMove(e);
+            onDoubleClick={paint ? undefined : toggleMirror} />
+          {!live && <div className="xp-cam__off" role="status">
+            <p className="xp-cam__nosignal">{cam.error ? cam.error.split(". ")[0] : cam.pending ? "Requesting permission…" : cam.starting ? "Starting camera…" : "No signal"}</p>
+            {!cam.pending && !cam.starting && <button className="cmd" onClick={() => void cam.enable()}>
+              {cam.error ? "Try again" : "Turn on camera"}
+            </button>}
+            <p className="xp-cam__note">{cam.error ? cam.error.split(". ").slice(1).join(". ") : "Uses your webcam on this device only. Nothing is uploaded."}</p>
+          </div>}
+          <canvas ref={drawRef} className={live && paint ? "xp-paint__draw is-live" : "xp-paint__draw"}
+            style={{ visibility: live && paint ? "visible" : "hidden" }}
+            role="img" aria-label={`Drawing layer. ${activeTool.label} selected. ${activeTool.hint}`}
+            onPointerDown={e => { e.currentTarget.closest<HTMLElement>(".xp-paint")?.focus({preventScroll:true}); art.down(e); }}
+            onPointerMove={e => {
+              const r = e.currentTarget.getBoundingClientRect();
+              setCursor(`${Math.round(e.clientX - r.left)},${Math.round(e.clientY - r.top)}`);
+              art.move(e);
+            }}
+            onClick={tool === "magnifier" ? cycleZoom : undefined}
+            onPointerLeave={() => setCursor(null)} onPointerUp={art.up}
+            onPointerCancel={art.cancelPointer} onLostPointerCapture={art.cancelPointer} />
+          {live && paint && layout && <>
+            <canvas className="xp-paint__caption" ref={captionRef} width={Math.round(w * scale)}
+              height={Math.round(h * scale)} role="img" aria-label={caption}>{caption}</canvas>
+            {text && <div className="xp-caption-drag" aria-hidden="true" style={{ top: layout.top, height: layout.bar }}
+              onPointerDown={e => {
+                if (!e.isPrimary || e.button !== 0) return;
+                e.currentTarget.setPointerCapture(e.pointerId);
+                drag.current = { id: e.pointerId, offset: e.clientY - layout.top - layout.bar / 2 };
               }}
-              onPointerLeave={() => setCursor(null)}
-              onPointerUp={endStroke}
-              onPointerCancel={endStroke}
-            />
-            {tool === "text" ? (
+              onPointerMove={e => {
+                if (drag.current?.id !== e.pointerId) return;
+                const y = e.clientY - drag.current.offset;
+                setPosition(Math.min(h - layout.bar / 2, Math.max(layout.bar / 2, y)) / h);
+              }}
+              onLostPointerCapture={() => { drag.current = null; }} />}
+          </>}
+          {paint && <>
+            <span className="xp-paint__handle xp-paint__handle--e" aria-hidden="true" />
+            <span className="xp-paint__handle xp-paint__handle--s" aria-hidden="true" />
+            <span className="xp-paint__handle xp-paint__handle--se" aria-hidden="true" />
+          </>}
+          {!!count && <strong className="xp-countdown" role="status">{count}</strong>}
+          {gallery.photos[0] && <div key={gallery.photos[0].id} className="xp-flash" />}
+        </div>
+      </div>
+      {controls}
+      {paint && <>
+        {text && <div className="xp-caption-editor">
               <div className="xp-paint__fonts" role="toolbar" aria-label="Fonts">
                 <p className="xp-paint__fonts-title">
                   <span>Fonts</span>
-                  <button type="button" aria-label="Close fonts toolbar" onClick={() => setTool("pencil")}>
+                  <button type="button" aria-label="Close fonts toolbar" onClick={() => changeTool("pencil")}>
                     ✕
                   </button>
                 </p>
@@ -721,43 +317,25 @@ export function CameraApp() {
                   </button>
                 </div>
               </div>
-            ) : null}
-            {live && tool === "text" && caption.trim() ? (
-              <p
-                className="xp-paint__caption"
-                style={{
-                  color: fg,
-                  fontFamily: `${fontFamily}, sans-serif`,
-                  fontSize: Math.max(12, Math.min(28, fontSize)),
-                  fontWeight: fontBold ? 700 : 400,
-                  fontStyle: fontItalic ? "italic" : "normal",
-                }}
-              >
-                {caption.trim()}
-              </p>
-            ) : null}
-            <span className="xp-paint__handle xp-paint__handle--e" aria-hidden="true" />
-            <span className="xp-paint__handle xp-paint__handle--s" aria-hidden="true" />
-            <span className="xp-paint__handle xp-paint__handle--se" aria-hidden="true" />
-          </div>
-        </div>
-        {tool === "text" ? (
+
           <div className="xp-paint__captionbar">
             <label htmlFor="xp-paint-caption">Caption</label>
-            <input
-              id="xp-paint-caption"
-              value={caption}
-              onChange={(e) => setCaption(e.target.value.slice(0, 80))}
-              placeholder="Burned into captures…"
-              autoComplete="off"
-              spellCheck={false}
-            />
+            <textarea id="xp-paint-caption" rows={2} maxLength={240} value={caption}
+              placeholder="Type a caption…" onChange={e => setCaption(e.target.value.slice(0, 240))} />
+            <input type="range" aria-label="Caption position" min={0} max={100}
+              value={Math.round(position * 100)} onChange={e => setPosition(+e.target.value / 100)} />
+            <button className="cmd" onClick={() => setPosition(.74)}>Reset position</button>
+            <button className="cmd" onClick={() => setCaption("")}>Clear caption</button>
+            {layout && layout.fit < 1 && <span role="status">Text fitted to image</span>}
           </div>
-        ) : null}
+        </div>}
         <div className="xp-paint__colors">
-          <div className="xp-paint__colorbox" aria-label={`Foreground ${fg}, background ${bg}`}>
+          <button className="cmd" aria-pressed={background} onClick={() => setBackground(!background)}>
+            {background ? "Background" : text ? "Text color" : "Foreground"}
+          </button>
+          <div className="xp-paint__colorbox" aria-label={`Foreground ${text ? color : fg}, background ${bg}`}>
             <span className="xp-paint__colorbg" style={{ background: bg }} />
-            <span className="xp-paint__colorfg" style={{ background: fg }} />
+            <span className="xp-paint__colorfg" style={{ background: text ? color : fg }} />
           </div>
           <div className="xp-paint__swatches" role="group" aria-label="Color palette">
             {PAINT_COLORS.map((c) => (
@@ -767,8 +345,8 @@ export function CameraApp() {
                 className="xp-paint__swatch"
                 style={{ background: c }}
                 title={`${c} — click for foreground, right-click for background`}
-                aria-label={`Use ${c} as foreground color`}
-                onClick={() => setFg(c)}
+                aria-label={`Use ${c} as ${background ? "background" : "foreground"} color`}
+                onClick={() => background ? setBg(c) : text ? setColor(c) : setFg(c)}
                 onContextMenu={(e) => {
                   e.preventDefault();
                   setBg(c);
@@ -776,73 +354,18 @@ export function CameraApp() {
               />
             ))}
           </div>
-          <div className="xp-paint__capture">
-            <button type="button" className="cmd" disabled={!live} onClick={() => void capture()}>
-              Capture
-            </button>
-            <button type="button" className="cmd" disabled={!live} onClick={switchCamera}>
-              Switch
-            </button>
-            <button type="button" className="cmd" onClick={clearDrawing}>
-              Clear
-            </button>
-          </div>
-        </div>
-        {strip(true)}
-          <div className="xp-paint__status">
-          <span className="xp-paint__hint">{activeTool.hint}</span>
-          <span className="xp-paint__coords" aria-live="polite">
-            {cursor ?? (dims ? `${dims.w}×${dims.h}` : "—")}
-          </span>
-          <button
-            type="button"
-            className="xp-paint__dims"
-            onClick={toggleMirror}
-            title={mirrored ? "Mirror is on — click for true view" : "Mirror is off — click for selfie view"}
-            aria-label="Toggle mirror"
-          >
-            ⇋
-          </button>
-          <button type="button" className="xp-paint__modebtn" onClick={goCamera}>
-            Camera mode
-          </button>
-        </div>
-      </div>
-    );
-  }
 
-  return (
-    <div
-      className="xp-cam xp-mode-swap"
-      ref={rootRef}
-      tabIndex={-1}
-      onPointerDown={focusRoot}
-    >
-      <div className="xp-cam__finder">
-        {videoEl(camVideoClass)}
-        {!live ? (
-          <div className="xp-cam__off" role="status">
-            {offStates()}
-          </div>
-        ) : null}
-      </div>
-      <div className="xp-cam__toolbar" role="toolbar" aria-label="Camera controls">
-        <button type="button" className="cmd" disabled={!live} onClick={() => void capture()}>
-          Capture
-        </button>
-        <button type="button" className="cmd" disabled={!live} onClick={switchCamera}>
-          Switch camera
-        </button>
-        <span className="xp-cam__count" aria-live="polite">
-          {shots.length === 0
-            ? "no photos yet"
-            : `${shots.length} photo${shots.length === 1 ? "" : "s"} · session only`}
-        </span>
-        <button type="button" className="cmd" onClick={goPaint}>
-          Paint mode
-        </button>
-      </div>
-      {strip()}
+          <label><input type="checkbox" checked={filled} onChange={e => setFilled(e.target.checked)} /> Fill shapes with background</label>
+          <button className="cmd" disabled={!art.steps.undo} onClick={() => art.travel(-1)}>Undo</button>
+          <button className="cmd" disabled={!art.steps.redo} onClick={() => art.travel(1)}>Redo</button>
+          <button className="cmd" onClick={art.clear}>Clear drawing</button>
+        </div>
+        <div className="xp-paint__status">
+          <span className="xp-paint__hint">{activeTool.hint}</span>
+          <span className="xp-paint__coords">{cursor ?? cam.dimensions}</span>
+        </div>
+      </>}
+      <Gallery photos={gallery.photos} remove={gallery.remove} />
     </div>
   );
 }

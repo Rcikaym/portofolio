@@ -6,14 +6,15 @@ type Photo = { id: number; url: string; width: number; height: number };
 export function usePhotos() {
   const [photos, setPhotos] = useState<Photo[]>([]);
   const urls = useRef(new Set<string>());
-  const sequence = useRef(0);
+  const sequence = useRef({ id: 0 });
   const saving = useRef(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   useEffect(() => {
     const owned = urls.current;
+    const session = sequence.current;
     return () => {
-      sequence.current++;
+      session.id++;
       owned.forEach(url => URL.revokeObjectURL(url));
       owned.clear();
     };
@@ -29,11 +30,11 @@ export function usePhotos() {
 
   function save(frame: HTMLCanvasElement) {
     if (saving.current) return;
-    const id = ++sequence.current;
+    const id = ++sequence.current.id;
     saving.current = true;
     setBusy(true);
     frame.toBlob(blob => {
-      if (sequence.current !== id) return;
+      if (sequence.current.id !== id) return;
       saving.current = false;
       setBusy(false);
       if (!blob) return setMessage("Photo failed. Try a lower resolution.");

@@ -18,6 +18,7 @@ export function useCamera(active: boolean) {
   const [devices, setDevices] = useState<MediaDeviceInfo[]>([]);
   const [device, setDevice] = useState("");
   const [quality, setQuality] = useState(720);
+  const [starting, setStarting] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const [live, setLive] = useState(false);
@@ -28,6 +29,7 @@ export function useCamera(active: boolean) {
     release(current.current);
     current.current = null;
     if (video.current) video.current.srcObject = null;
+    setStarting(false);
     setLive(false);
     setPending(false);
     setDimensions("");
@@ -68,12 +70,19 @@ export function useCamera(active: boolean) {
     };
   }, [active, discover, stop]);
 
+  useEffect(() => {
+    if (!starting) return;
+    const timer = window.setTimeout(() => stop("Preview timed out. Reconnect the camera and retry."), 12000);
+    return () => clearTimeout(timer);
+  }, [starting, stop]);
+
   function ready() {
     const node = video.current;
     if (node && current.current && node.srcObject === current.current &&
         node.readyState >= 2 && node.videoWidth && node.videoHeight) {
       setDimensions(`${node.videoWidth}×${node.videoHeight}`);
       setLive(true);
+      setStarting(false);
     }
   }
 
@@ -112,6 +121,7 @@ export function useCamera(active: boolean) {
       setLive(false);
       setDimensions("");
       setDevice(next.getSettings().deviceId || id);
+      setStarting(true);
       node.srcObject = stream;
       release(previous);
       void discover();
@@ -127,6 +137,6 @@ export function useCamera(active: boolean) {
     }
   }
 
-  return { video, current, ready, enable, stop, live, pending, error, devices, device,
+  return { video, streamRef: current, starting, ready, enable, stop, live, pending, error, devices, device,
     dimensions, quality, setQuality, generation };
 }

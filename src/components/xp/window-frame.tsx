@@ -155,7 +155,7 @@ export function WindowFrame({
         </div>
       </div>
       {menu ? <div className="xp-menubar">{menu}</div> : null}
-      <div className="xp-win-body">{win.minimized && win.app === "camera" ? null : children}</div>
+      <div className="xp-win-body">{children}</div>
       {status ? <div className="xp-statusbar">{status}</div> : null}
       {!win.maximized && (
         <div className="xp-resize" aria-hidden="true"
