@@ -136,7 +136,12 @@ export function CameraApp({ active }: { active: boolean }) {
     setCount(0);
   }, []);
   useEffect(() => {
-    if (live) return cancel;
+    if (!live) return;
+    window.addEventListener("blur", cancel);
+    return () => {
+      window.removeEventListener("blur", cancel);
+      cancel();
+    };
   }, [live, cancel]);
 
   function capture() {
@@ -209,25 +214,27 @@ export function CameraApp({ active }: { active: boolean }) {
       {(live || cam.pending || cam.starting) && <button className="cmd" onClick={() => { done(); cancel(); cam.stop(); }}>Turn off camera</button>}
       <button className="cmd" onClick={() => { done(); cancel(); setPaint(!paint); }}>{paint ? "Camera mode" : "Paint mode"}</button>
       <div className="xp-camera-settings">
-      <select aria-label="Preferred resolution" title="Preferred resolution, if available" value={cam.quality}
-        disabled={cam.pending || cam.starting} onChange={e => {
-          cancel();
-          if (live) void cam.enable(cam.device, +e.target.value);
-          else cam.setQuality(+e.target.value);
-        }}>
-        <option value="480">Standard</option><option value="720">HD</option><option value="1080">Full HD</option>
-      </select>
-      {cam.devices.length > 1 ? <select aria-label="Switch camera" value={cam.device}
-        onChange={e => { cancel(); void cam.enable(e.target.value); }}>
-        {cam.devices.map((d, i) => <option key={d.deviceId} value={d.deviceId}>{d.label || `Camera ${i + 1}`}</option>)}
-      </select> : <button className="cmd" disabled>{live ? "No other cameras" : "Switch camera"}</button>}
-      <button className="cmd" onClick={toggleMirror} aria-label="Toggle mirror" aria-pressed={mirrored} title="Toggle mirror (M)">
-        ⇋ {mirrored ? "Mirrored" : "Normal"}
-      </button>
-      <button className="cmd" onClick={() => setZoom(1)} disabled={zoom === 1} aria-label="Reset zoom">{zoom}×</button>
+        <select aria-label="Preferred resolution" title="Preferred resolution, if available" value={cam.quality}
+          disabled={cam.pending || cam.starting} onChange={e => {
+            cancel();
+            if (live) void cam.enable(cam.device, +e.target.value);
+            else cam.setQuality(+e.target.value);
+          }}>
+          <option value="480">Standard</option><option value="720">HD</option><option value="1080">Full HD</option>
+        </select>
+        {cam.devices.length > 1 ? <select aria-label="Switch camera" value={cam.device}
+          onChange={e => { cancel(); void cam.enable(e.target.value); }}>
+          {cam.devices.map((d, i) => <option key={d.deviceId} value={d.deviceId}>{d.label || `Camera ${i + 1}`}</option>)}
+        </select> : <button className="cmd" disabled>{live ? "No other cameras" : "Switch camera"}</button>}
+        <button className="cmd" onClick={toggleMirror} aria-label="Toggle mirror" aria-pressed={mirrored} title="Toggle mirror (M)">
+          ⇋ {mirrored ? "Mirrored" : "Normal"}
+        </button>
+        <button className="cmd" onClick={() => setZoom(1)} disabled={zoom === 1} aria-label="Reset zoom">{zoom}×</button>
       </div>
-      <span role="status">{cam.pending ? "Requesting camera…" : cam.starting ? "Starting camera…" : live ? cam.dimensions : "Camera off"}</span>
-      <span title="Only the newest 12 photos are kept until Camera closes." className="xp-cam__count">{gallery.photos.length}/12 · session only</span>
+      <div className="xp-camera-info">
+        <span role="status">{cam.pending ? "Requesting camera…" : cam.starting ? "Starting camera…" : live ? cam.dimensions : "Camera off"}</span>
+        <span title="Only the newest 12 photos are kept until Camera closes." className="xp-cam__count">{gallery.photos.length}/12 · session only</span>
+      </div>
       {live && cam.error && <span role="alert">{cam.error}</span>}
       <span className="sr-only" role="status">{gallery.message}</span>
     </div>
@@ -442,7 +449,7 @@ export function CameraApp({ active }: { active: boolean }) {
           <button className="cmd" onClick={art.clear}>Clear drawing</button>
         </div>
         <div className="xp-paint__status">
-          <span className="xp-paint__hint">{activeTool.hint}</span>
+          <span className="xp-paint__hint">{photo ? "Photo-ready view · Press Esc to exit" : activeTool.hint}</span>
           <span className="xp-paint__coords">{cursor ?? cam.dimensions}</span>
         </div>
       </>}

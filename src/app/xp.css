@@ -2311,7 +2311,7 @@ img[src*="terminal.png"] {
 @container xpwin (max-width: 26rem) {
   .xp-shellview__card div { grid-template-columns: minmax(0, 1fr); gap: 1px; }
   .xp-win-body .log li, .xp-win-body .spec > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
-  .xp-paint__main { min-height: 310px; }
+  .xp-paint__main { min-height: 270px; }
   .xp-win-body .ide-title__go kbd { display: none; }
 }
 .xp-boot__skip { bottom: max(4px, 11% - 44px); }
@@ -2342,11 +2342,11 @@ img[src*="terminal.png"] {
 .xp-cam__off { overflow: auto; justify-content: safe center; }
 .xp-cam__count { color: #494949; }
 .xp-cam__toolbar select[aria-label="Switch camera"] { width: 106px; }
-.xp-cam__toolbar [role=status]:not(.sr-only) { margin-left: auto; }
+.xp-camera-info { margin-left: auto; display: flex; flex-direction: column; text-align: right; }
 .xp-cam__toolbar .xp-cam__count { flex: none; }
 @container xpwin (min-width: 46rem) {
-  .xp-cam__toolbar .xp-cam__count { white-space: normal; width: 65px; }
-  .xp-win-body :is(.xp-cam, .xp-paint) .cmd { padding-inline: 5px; }
+  .xp-cam__toolbar { gap: 4px; }
+  .xp-win-body .xp-cam__toolbar .cmd { padding-inline: 4px; }
 }
 .xp-caption-strip {
   position: absolute;
@@ -2390,9 +2390,12 @@ img[src*="terminal.png"] {
 @container xpwin (max-width: 37rem) {
   .xp-cam__toolbar { padding: 4px; }
 }
-@container xpwin (max-width: 20rem) {
-  .xp-paint__side { flex-wrap: wrap; }
-  .xp-paint__main { min-height: 335px; }
+@container xpwin (max-width: 300px) {
+  .xp-paint__options { flex: none; display: grid; grid-template-columns: repeat(2, 26px); padding: 4px; gap: 3px; }
+  .xp-paint__size { width: 26px; height: 26px; }
+  .xp-paint__size:last-child { grid-column: span 2; width: auto; }
+  .xp-paint__tools { grid-template-columns: repeat(6, 26px); grid-auto-rows: 26px; gap: 2px; }
+  .xp-paint__side { justify-content: space-around; }
 }
 .xp-cam__toolbar button[aria-pressed=true], .xp-paint__colors button[aria-pressed=true] {
   box-shadow: inset 1px 1px 3px #507399 !important;
