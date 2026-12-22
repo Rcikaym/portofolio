@@ -58,6 +58,8 @@ export function CameraApp({ active }: { active: boolean }) {
   const { video: videoRef, streamRef, generation, ...cam } = useCamera(active);
   const gallery = usePhotos();
   const [paint, setPaint] = useState(false);
+  const [photo, setPhoto] = useState(false);
+  const [menu, setMenu] = useState(false);
   const [tool, setTool] = useState("pencil");
   const [fg, setFg] = useState("#000000");
   const [bg, setBg] = useState("#FFFFFF");
@@ -87,11 +89,23 @@ export function CameraApp({ active }: { active: boolean }) {
   const text = paint && tool === "text";
   const live = cam.live && active;
   const available = live && !cam.pending && !gallery.busy;
-  const { drawRef, ...art } = usePaint(live && paint, tool, brushSize, fg, setFg, filled ? bg : null);
+  const { drawRef, ...art } = usePaint(live && paint && !photo, tool, brushSize, fg, setFg, filled ? bg : null);
   const { w, h, scale } = art.size;
   const activeTool = PAINT_TOOLS.find(t => t.id === tool)!;
   const layout = useMemo(() => layoutCaption(caption, w, h, position, fontFamily, fontSize,
     fontBold, fontItalic, color), [caption, w, h, position, fontFamily, fontSize, fontBold, fontItalic, color]);
+  if (!live && original) setOriginal(null);
+  useEffect(() => {
+    if (!active || (!photo && !menu)) return;
+    function escape(e: KeyboardEvent) {
+      if (e.key !== "Escape" || e.defaultPrevented || document.querySelector("dialog[open]")) return;
+      if (menu) setMenu(false);
+      else setPhoto(false);
+    }
+    window.addEventListener("keydown", escape);
+    return () => window.removeEventListener("keydown", escape);
+  }, [active, menu, photo]);
+
   const editing = text && live && !!original;
   const strip = layout ?? (editing ? layoutCaption("Type a caption…", w, h, position,
     fontFamily, fontSize, fontBold, fontItalic, color) : null);
@@ -155,6 +169,7 @@ export function CameraApp({ active }: { active: boolean }) {
   const toggleMirror = () => setMirrored(m => !m);
   const cycleZoom = () => setZoom(z => z === 2 ? 1 : z + .5);
   const changeTool = (id: string) => {
+    setPhoto(false);
     if (id === "text" && live) edit();
     else done();
     setTool(id);
@@ -193,6 +208,7 @@ export function CameraApp({ active }: { active: boolean }) {
       </select>
       {(live || cam.pending || cam.starting) && <button className="cmd" onClick={() => { done(); cancel(); cam.stop(); }}>Turn off camera</button>}
       <button className="cmd" onClick={() => { done(); cancel(); setPaint(!paint); }}>{paint ? "Camera mode" : "Paint mode"}</button>
+      <div className="xp-camera-settings">
       <select aria-label="Preferred resolution" title="Preferred resolution, if available" value={cam.quality}
         disabled={cam.pending || cam.starting} onChange={e => {
           cancel();
@@ -209,6 +225,7 @@ export function CameraApp({ active }: { active: boolean }) {
         ⇋ {mirrored ? "Mirrored" : "Normal"}
       </button>
       <button className="cmd" onClick={() => setZoom(1)} disabled={zoom === 1} aria-label="Reset zoom">{zoom}×</button>
+      </div>
       <span role="status">{cam.pending ? "Requesting camera…" : cam.starting ? "Starting camera…" : live ? cam.dimensions : "Camera off"}</span>
       <span title="Only the newest 12 photos are kept until Camera closes." className="xp-cam__count">{gallery.photos.length}/12 · session only</span>
       {live && cam.error && <span role="alert">{cam.error}</span>}
@@ -217,7 +234,20 @@ export function CameraApp({ active }: { active: boolean }) {
   );
 
   return (
-    <div className={paint ? "xp-paint xp-mode-swap" : "xp-cam xp-mode-swap"} tabIndex={-1} onKeyDown={onKey}>
+    <>
+    <div className="xp-menubar xp-camera-menu">
+      <span>File</span><span>Edit</span>
+      <div onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setMenu(false); }}>
+        <button aria-expanded={menu} onClick={e => { e.currentTarget.focus(); setMenu(!menu); }}>View</button>
+        {menu && <button className="xp-camera-view" aria-pressed={photo}
+          onMouseDown={e => e.preventDefault()}
+          onClick={() => { done(); setPhoto(!photo); setMenu(false); }}>Photo-ready view</button>}
+      </div>
+      <span>Image</span><span>Help</span>
+      {photo && <button className="xp-camera-exit" aria-label="Exit photo-ready view"
+        onClick={() => setPhoto(false)}>Exit</button>}
+    </div>
+    <div data-photo={photo && live} className={paint ? "xp-paint xp-mode-swap" : "xp-cam xp-mode-swap"} tabIndex={-1} onKeyDown={onKey}>
       <div className={paint ? "xp-paint__main" : "xp-cam__main"}>
         {paint && (
           <div className="xp-paint__side">
@@ -278,13 +308,13 @@ export function CameraApp({ active }: { active: boolean }) {
               setCursor(`${Math.round(e.clientX - r.left)},${Math.round(e.clientY - r.top)}`);
               art.move(e);
             }}
-            onClick={tool === "magnifier" ? cycleZoom : undefined}
+            onClick={!photo && tool === "magnifier" ? cycleZoom : undefined}
             onPointerLeave={() => setCursor(null)} onPointerUp={art.up}
             onPointerCancel={art.cancelPointer} onLostPointerCapture={art.cancelPointer} />
           {live && paint && layout && <canvas className="xp-paint__caption" ref={captionRef}
             style={{ visibility: editing ? "hidden" : "visible" }} width={Math.round(w * scale)}
             height={Math.round(h * scale)} role="img" aria-label={caption}>{caption}</canvas>}
-          {live && text && strip && <>
+          {!photo && live && text && strip && <>
             <div className="xp-caption-strip" style={{ top: strip.top, height: strip.bar }}>
               {editing ? <>
                 <textarea autoFocus aria-label="Caption" dir="auto" maxLength={240} value={caption}
@@ -418,5 +448,6 @@ export function CameraApp({ active }: { active: boolean }) {
       </>}
       <Gallery photos={gallery.photos} remove={gallery.remove} />
     </div>
+    </>
   );
 }

@@ -329,15 +329,7 @@ export function XpDesktop({ initial = "welcome" }: { initial?: XpInitial }) {
             onMinimize={minimize}
             onClose={close}
             menu={
-              w.app === "career" || w.app === "editor" || w.app === "iexplore" ? undefined : w.app === "camera" ? (
-                <>
-                  <span>File</span>
-                  <span>Edit</span>
-                  <span>View</span>
-                  <span>Image</span>
-                  <span>Help</span>
-                </>
-              ) : w.app === "explorer" ? (
+              w.app === "career" || w.app === "editor" || w.app === "iexplore" || w.app === "camera" ? undefined : w.app === "explorer" ? (
                 <>
                   <span>File</span>
                   <span>Edit</span>
