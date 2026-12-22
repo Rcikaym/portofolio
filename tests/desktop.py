@@ -573,6 +573,9 @@ with sync_playwright() as pw:
         start_shortcuts(browser)
         camera.camera_lifecycle(page(browser, 390, 844), BASE)
         camera.photo_tests(page(browser), BASE)
+        camera.caption_sessions(page(browser), BASE)
+        camera.deadlines(page(browser), BASE)
+        camera.stress(page(browser, 390, 844), BASE)
         camera.parity(page(browser, 1024, 768), BASE)
         camera.paint_history(page(browser), BASE)
         for dpr in (1, 2, 3):

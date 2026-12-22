@@ -1,9 +1,9 @@
 """Synthetic camera tests. No access to host recording devices."""
 from playwright.sync_api import expect
 
-SIZES = [(280, 568), (291, 657), (320, 568), (375, 667), (390, 844), (430, 932),
+SIZES = [(240, 400), (280, 568), (291, 657), (320, 568), (375, 667), (390, 844), (414, 896), (430, 932),
          (751, 854), (768, 1024), (568, 320), (844, 390), (932, 430),
-         (1024, 768), (1440, 900), (1920, 1080)]
+         (1024, 768), (1280, 720), (1440, 900), (1920, 1080)]
 
 MEDIA = """(() => {
   const media = navigator.mediaDevices
@@ -183,7 +183,13 @@ LAYOUT = """() => {
   const drag=app.querySelector('.xp-caption-drag')
   const box=c.getBoundingClientRect(), bar=drag?.getBoundingClientRect()
   const scale=Math.min(devicePixelRatio,Math.sqrt(12000000/(box.width*box.height)))
-  if (document.documentElement.scrollWidth>innerWidth || app.scrollWidth>app.clientWidth ||
+  const fonts=app.querySelector('.xp-paint__fonts')
+  const f=fonts?.getBoundingClientRect()
+  if (!f || f.left<box.left || f.right>box.right || f.top<box.top || f.bottom>box.bottom ||
+      fonts.scrollWidth>fonts.clientWidth || bar?.height>box.height*.35 ||
+      (bar && bar.top<f.bottom && bar.bottom>f.top) ||
+      [...app.querySelectorAll('.xp-paint__size')].some(b=>b.offsetWidth<24) ||
+      document.documentElement.scrollWidth>innerWidth || app.scrollWidth>app.clientWidth ||
       box.width < 160 || box.height < 190 || !bar || bar.top<box.top-.1 || bar.bottom>box.bottom+.1 ||
       Math.abs(c.width-box.width*scale)>1 || Math.abs(c.height-box.height*scale)>1)
     return [app.clientWidth,app.scrollWidth,box,bar,c.width,c.height]
@@ -295,6 +301,7 @@ def parity(p, url):
     button(p, "Text").click()
     expect(field).to_have_value("Hai ChatGPT!!!\nSecond line")
     button(p, "Clear drawing").click()
+    button(p, "Text").click()
     expect(field).not_to_have_value("")
     button(p, "Clear caption").click()
     expect(field).to_have_value("")
@@ -384,9 +391,10 @@ def paint_history(p, url):
     field.fill("Keep me")
     button(p, "Minimize Camera").click()
     p.locator(".xp-task").click()
-    expect(field).to_have_value("Keep me")
     button(p, "Turn on camera").click()
     expect(button(p, "Capture")).to_be_enabled()
+    button(p, "Text").click()
+    expect(field).to_have_value("Keep me")
     assert center() == red
     button(p, "Clear drawing").click()
     button(p, "Airbrush").click()
@@ -401,3 +409,204 @@ def paint_history(p, url):
     p.wait_for_function("tracks.every(t=>t.readyState==='ended')")
     p.close()
     print("Paint history, shortcuts, cancellation, window sizing and retention passed", flush=True)
+
+
+def caption_sessions(p, url):
+    warnings = []
+    p.on("console", lambda m: warnings.append(m.text) if m.type == "warning" else None)
+    start(p, url)
+    p.evaluate("devices[0]='External high resolution device '.repeat(8)")
+    button(p, "Turn on camera").click()
+    expect(button(p, "Capture")).to_be_enabled()
+    button(p, "Paint mode").click()
+    field = p.get_by_label("Caption", exact=True)
+    size = p.get_by_label("Font size")
+    canvas = p.locator(".xp-paint__draw")
+    layout = """()=>['.xp-win','video','.xp-cam__toolbar','.xp-paint__colors','.xp-paint__draw']
+        .map(s=>document.querySelector(s).getBoundingClientRect().toJSON())"""
+    before = p.evaluate(layout)
+    button(p, "Text").click()
+    expect(field).to_be_focused()
+    assert p.evaluate(layout) == before
+    button(p, "Done").click()
+    expect(p.locator(".xp-caption-strip")).to_have_count(0)
+    assert p.evaluate(layout) == before
+    button(p, "Text").click()
+    field.fill("A")
+    field.press("Enter")
+    p.keyboard.insert_text("Selamat pagi 👋")
+    field.press("Meta+Enter")
+    expect(field).to_have_count(0)
+    button(p, "Edit caption").click()
+    expect(field).to_have_value("A\nSelamat pagi 👋")
+    size.select_option("8")
+    button(p, "Bold").click()
+    button(p, "Use #ED1C24 as foreground color").click()
+    field.fill("undo this")
+    field.dispatch_event("keydown", {"key": "Escape", "isComposing": True})
+    expect(field).to_be_visible()
+    field.press("Escape")
+    button(p, "Edit caption").click()
+    expect(field).to_have_value("A\nSelamat pagi 👋")
+    expect(size).to_have_value("18")
+    expect(button(p, "Bold")).to_have_attribute("aria-pressed", "false")
+    assert field.evaluate("e=>e.style.color") == "rgb(255, 255, 255)"
+    size.select_option("72")
+    for value in ["https://example.org/"+"x"*220, "你好 🌈\nمرحبا بالعالم", "x"*240, "a\n"*120]:
+        field.fill(value)
+        expect(field).to_have_value(value)
+        assert p.evaluate(LAYOUT) is None
+    expect(p.locator(".xp-paint__fonts")).to_contain_text("Tiny print")
+    assert field.evaluate("e=>e.scrollHeight>e.clientHeight")
+    field.fill("Halo")
+    expect(field).to_have_css("font-size", "72px")
+    handle = p.locator(".xp-caption-drag").bounding_box()
+    p.mouse.move(handle["x"]+10, handle["y"]+10)
+    p.mouse.down()
+    p.mouse.move(handle["x"]+10, 899)
+    p.mouse.up()
+    assert abs(field.bounding_box()["y"]+field.bounding_box()["height"] -
+               canvas.bounding_box()["y"]-canvas.bounding_box()["height"]) < 1
+    button(p, "Reset position").click()
+    for _ in range(18):
+        p.locator(".xp-titlebar").press("Control+Alt+Shift+ArrowLeft")
+    expect(field).to_be_visible()
+    button(p, "Maximize Camera").click()
+    expect(field).to_have_css("font-size", "72px")
+    button(p, "Restore Camera").click()
+    field.press("Control+Enter")
+    button(p, "Edit caption").click()
+    canvas.click(position={"x": 32, "y": 100})
+    expect(field).to_have_count(0)
+    before = p.evaluate(layout)
+    button(p, "Edit caption").click()
+    button(p, "View").click()
+    button(p, "Photo-ready view").click()
+    assert p.evaluate(layout) == before
+    for selector in [".xp-paint__fonts", ".xp-paint__handle", "textarea", ".xp-caption-drag"]:
+        expect(p.locator(selector).first).not_to_be_visible()
+    expect(button(p, "Turn off camera")).to_be_visible()
+    expect(p.locator(".xp-paint__caption")).to_be_visible()
+    p.keyboard.press("Escape")
+    button(p, "Edit caption").click()
+    expect(field).to_have_value("Halo")
+    field.fill("")
+    button(p, "Capture").click()
+    expect(p.locator(".xp-cam__shot img")).to_have_count(1)
+    expect(p.locator(".xp-paint__caption")).to_have_count(0)
+    button(p, "Text").click()
+    button(p, "Close Camera").click()
+    p.wait_for_function("tracks.every(t=>t.readyState==='ended') && revoked.length===1")
+    assert not warnings, warnings
+    p.close()
+    print("Caption sessions, geometry, text fitting, Photo-ready view and cleanup passed", flush=True)
+
+
+def deadlines(p, url):
+    start(p, url)
+    p.evaluate("""() => {
+      window.hold=true
+      const timeout=window.setTimeout
+      window.setTimeout=(fn,ms,...args)=>timeout(fn,ms===20000?350:ms,...args)
+      const save=HTMLCanvasElement.prototype.toBlob
+      window.elapsed=[]
+      HTMLCanvasElement.prototype.toBlob=function(...args){
+        elapsed.push(performance.now()-window.began)
+        return save.apply(this,args)
+      }
+    }""")
+    button(p, "Turn on camera").click()
+    expect(p.get_by_label("Preferred resolution")).to_be_disabled()
+    expect(button(p, "Try again")).to_be_visible()
+    p.evaluate("resumeCamera()")
+    p.wait_for_function("tracks[0].readyState==='ended'")
+    button(p, "Try again").click()
+    capture = button(p, "Capture")
+    expect(capture).to_be_enabled()
+    timer = p.get_by_label("Capture timer")
+    timer.select_option("5")
+    for _ in range(3):
+        capture.click()
+        button(p, "Cancel timer").click()
+    capture.click()
+    button(p, "Paint mode").click()
+    expect(capture).to_be_enabled()
+    capture.click()
+    p.evaluate("window.dispatchEvent(new Event('blur'))")
+    expect(capture).to_be_enabled()
+    for n, seconds in enumerate([5, 10]):
+        timer.select_option(str(seconds))
+        capture.evaluate("b=>{window.began=performance.now();b.click()}")
+        if n == 0:
+            p.set_viewport_size(dict(width=1280, height=720))
+            p.wait_for_timeout(750)
+            p.evaluate("()=>{const end=performance.now()+1450; while(performance.now()<end){} }")
+        expect(p.locator(".xp-cam__shot")).to_have_count(n+1, timeout=12000)
+        elapsed = p.evaluate("elapsed")
+        assert len(elapsed)==n+1 and seconds*1000-1 <= elapsed[n] < seconds*1000+800, elapsed
+    capture.click()
+    button(p, "Close Camera").click()
+    p.wait_for_function("tracks.every(t=>t.readyState==='ended') && revoked.length===2")
+    print("Timeout, late grant, cancellation and capture deadlines (ms)", elapsed, flush=True)
+    p.close()
+
+
+def stress(p, url):
+    start(p, url)
+    capture = button(p, "Capture")
+    for _ in range(3):
+        button(p, "Turn on camera").tap()
+        expect(capture).to_be_enabled()
+        p.evaluate("window.hold=true; window.resumeCamera=null")
+        p.get_by_label("Switch camera", exact=True).select_option("External")
+        p.wait_for_function("!!window.resumeCamera")
+        button(p, "Turn off camera").tap()
+        p.evaluate("resumeCamera()")
+        p.wait_for_function("tracks.every(t=>t.readyState==='ended')")
+    button(p, "Turn on camera").tap()
+    expect(capture).to_be_enabled()
+    button(p, "Paint mode").tap()
+    button(p, "Text").tap()
+    field = p.get_by_label("Caption", exact=True)
+    field.fill("Hello\nHalo")
+    p.get_by_label("Font size").select_option("72")
+    p.set_viewport_size(dict(width=291, height=370))  # reduced space with keyboard
+    expect(field).to_be_focused()
+    expect(field).not_to_have_css("font-size", "72px")
+    for w, h in [(657,291), (291,657)]*3 + [(1440,900)]:
+        p.set_viewport_size(dict(width=w, height=h))
+    expect(field).to_have_css("font-size", "72px")
+    expect(field).to_have_value("Hello\nHalo")
+    p.evaluate("document.body.style.zoom='125%'")
+    expect(button(p, "Done")).to_be_visible()
+    assert p.evaluate("document.querySelector('.xp-paint').scrollWidth<=document.querySelector('.xp-paint').clientWidth")
+    p.evaluate("document.body.style.zoom=''")
+    button(p, "Magnifier").tap()
+    button(p, "Brush").tap()
+    canvas = p.locator(".xp-paint__draw")
+    r = canvas.bounding_box()
+    p.mouse.move(r["x"]+1, r["y"]+1)
+    p.mouse.down()
+    p.mouse.move(r["x"]+r["width"]+12, r["y"]+1)
+    p.mouse.up()
+    assert canvas.evaluate("c=>c.getContext('2d').getImageData(c.width-2,1,1,1).data[3]") > 0
+    for _ in range(3):
+        button(p, "Undo").tap()
+        button(p, "Redo").tap()
+    button(p, "Eraser").tap()
+    canvas.tap(position={"x": 5, "y": 1})
+    for i in range(3):
+        capture.evaluate("b=>{for(let i=0;i<8;i++)b.click()}")
+        expect(p.locator(".xp-cam__shot")).to_have_count(1)
+        p.locator(".xp-photo-open").tap()
+        p.get_by_role("dialog").get_by_text("Delete").tap()
+        p.wait_for_function("n=>revoked.length===n", arg=i+1)
+    for _ in range(2):
+        button(p, "Close Camera").tap()
+        p.wait_for_function("tracks.every(t=>t.readyState==='ended')")
+        p.get_by_label("Open Camera", exact=True).tap()
+        button(p, "Turn on camera").tap()
+        expect(capture).to_be_enabled()
+        expect(p.locator(".xp-cam__shot")).to_have_count(0)
+    p.close()
+    print("Rapid switching, reduced keyboard space, orientation, edge strokes and gallery stress passed", flush=True)
