@@ -1,4 +1,6 @@
-"""Optional browser checks. Run against npm start with Python Playwright and Chromium."""
+"""Run against npm start with Python Playwright and Chromium.
+Set TEST_WEBKIT=1 to also check desktop icons with Playwright WebKit.
+"""
 import os
 import shutil
 import subprocess
@@ -29,6 +31,52 @@ def save(p, name):
 def visit(p, query=""):
     p.goto(BASE + "/" + query)
     p.wait_for_selector(".xp-stage")
+
+
+ICON_SIZES = [(280, 568), (291, 657), (320, 568), (375, 812), (390, 844), (430, 932)]
+
+# Check the icons' own scroll area. The root can fit while WebKit clips a column.
+ICON_LAYOUT = """() => {
+  const group = document.querySelector('.xp-icons')
+  const bounds = group.getBoundingClientRect()
+  const taskbar = document.querySelector('.xp-taskbar').getBoundingClientRect()
+  if (bounds.left < 0 || bounds.right > innerWidth || bounds.top < 0 ||
+      bounds.bottom > taskbar.top || group.scrollWidth > group.clientWidth ||
+      group.scrollHeight > group.clientHeight) return 'Desktop icon overflow'
+  const icons = group.querySelectorAll('.xp-icon')
+  if (icons.length !== 10) return 'Missing desktop icons'
+  for (const icon of icons) {
+    const rect = icon.getBoundingClientRect()
+    const hit = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2)
+    const content = document.createRange()
+    content.selectNodeContents(icon)
+    if (!icon.contains(hit) || icon.disabled || icon.tabIndex < 0 ||
+        !icon.querySelector('img').naturalWidth ||
+        [rect, ...content.getClientRects()].some(r =>
+          r.left < bounds.left || r.right > bounds.right ||
+          r.top < bounds.top || r.bottom > bounds.bottom)) return icon.textContent
+  }
+  return null
+}"""
+
+
+def desktop_icons(browser):
+    p = page(browser, *ICON_SIZES[0])
+    visit(p, "?view=desktop")
+    p.wait_for_function("Array.from(document.querySelectorAll('.xp-icon img')).every(i => i.complete)")
+    for short, long in ICON_SIZES:
+        for w, h in [(short, long), (long, short)]:
+            p.set_viewport_size({"width": w, "height": h})
+            issue = p.evaluate(ICON_LAYOUT)
+            assert not issue, (w, h, issue)
+            save(p, f"icons-{browser.browser_type.name}-{w}x{h}")
+    p.set_viewport_size({"width": 291, "height": 657})
+    for icon in p.locator(".xp-icon").all():
+        icon.tap()
+        p.locator(".xp-win.is-active .xp-tbtn--close").tap()
+        expect(p.locator(".xp-win.is-active")).to_have_count(0)
+    p.close()
+    print("Desktop icons passed", browser.browser_type.name, flush=True)
 
 
 def bounds(p):
@@ -564,9 +612,13 @@ def exercise(browser):
 
 
 with sync_playwright() as pw:
+    if os.environ.get("TEST_WEBKIT"):
+        with pw.webkit.launch() as webkit:
+            desktop_icons(webkit)
     browser = pw.chromium.launch(executable_path=shutil.which("chromium"),
                                  args=["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"])
     try:
+        desktop_icons(browser)
         internet_explorer(browser)
         document_instances(browser)
         start_shortcuts(browser)

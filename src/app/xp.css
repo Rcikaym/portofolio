@@ -51,21 +51,21 @@
   bottom: var(--xp-task-h);
 }
 
-/* ---- desktop icons: left column like ref shot 2 ---- */
+/* Give wrapped columns the full stage width. WebKit can otherwise size
+   the absolute container to just the first column. */
 .xp-icons {
   position: absolute;
-  top: 12px;
-  left: 12px;
-  bottom: 12px;
+  inset: 12px;
   display: flex;
   flex-direction: column;
   flex-wrap: wrap;
   gap: 4px;
-  max-width: 220px;
   align-content: flex-start;
+  overflow: auto;
   z-index: 1;
 }
 .xp-icon {
+  flex: none;
   width: 100px;
   padding: 6px 2px 4px;
   border: 0;
@@ -2227,13 +2227,28 @@ img[src*="terminal.png"] {
   .xp-win-body .ide-title { grid-area: title; }
 }
 
-@media (max-width: 640px) {
+@media (max-width: 800px), (max-height: 500px) {
   .xp-icons {
-    max-width: 190px;
+    display: grid;
+    grid-auto-flow: column;
+    grid-template-rows: repeat(auto-fill, minmax(90px, max-content));
+    grid-auto-columns: minmax(0, 100px);
   }
   .xp-icon {
-    width: 80px;
+    width: auto;
   }
+}
+
+/* On very short or compact screens, wrap into extra rows as needed. */
+@media (max-height: 260px), (max-width: 440px) and (max-height: 440px) {
+  .xp-icons {
+    grid-auto-flow: row;
+    grid-template-rows: none;
+    grid-template-columns: repeat(auto-fit, minmax(80px, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
   /* hybrid-minimal: windows behave maximized on small screens */
   .xp-win:not(.is-max) {
     min-width: 0;
@@ -2277,8 +2292,6 @@ img[src*="terminal.png"] {
   touch-action: none;
   cursor: nwse-resize;
 }
-.xp-icons { max-width: calc(100% - 24px); overflow: auto; }
-.xp-icon { flex: none; }
 .xp-startmenu {
   width: min(430px, 100% - 4px);
   max-height: calc(100% - var(--xp-task-h));
