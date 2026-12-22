@@ -52,7 +52,7 @@ export function layoutCaption(text: string, width: number, height: number, posit
 // Zoom affects the lens. Artwork and type stay in viewfinder coordinates.
 export function compose(video: HTMLVideoElement, mirror: boolean, zoom: number,
   art: HTMLCanvasElement | null, caption: ReturnType<typeof layoutCaption>) {
-  const w = video.clientWidth, h = video.clientHeight;
+  const { width: w, height: h } = video.parentElement!.getBoundingClientRect();
   if (!w || !h || !video.videoWidth || !video.videoHeight || video.readyState < 2) return;
   const ratio = Math.min(video.videoWidth / w, video.videoHeight / h);
   const sw = w * ratio / zoom, sh = h * ratio / zoom;

@@ -39,7 +39,7 @@ export function usePaint(enabled: boolean, tool: string, brushSize: number, fg: 
   useLayoutEffect(() => {
     const c = drawRef.current!;
     const fit = () => {
-      const w = c.clientWidth, h = c.clientHeight;
+      const { width: w, height: h } = c.getBoundingClientRect();
       if (!w || !h) return;
       const scale = Math.min(devicePixelRatio || 1, Math.sqrt(12_000_000 / (w * h)));
       const width = Math.round(w * scale), height = Math.round(h * scale);
@@ -255,7 +255,7 @@ export function usePaint(enabled: boolean, tool: string, brushSize: number, fg: 
     const c = e.currentTarget;
     const p = point(e);
     const ctx = c.getContext("2d")!;
-    const x = Math.floor(p.x * c.width / c.clientWidth), y = Math.floor(p.y * c.height / c.clientHeight);
+    const x = Math.floor(p.x * c.width / size.w), y = Math.floor(p.y * c.height / size.h);
     if (tool === "picker") return pickColor(ctx, c.width, c.height, x, y);
     if (tool === "fill") {
       floodFill(ctx, c.width, c.height, x, y, fg);
