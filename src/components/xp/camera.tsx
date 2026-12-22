@@ -98,7 +98,7 @@ export function CameraApp({ active }: { active: boolean }) {
   }, [layout, w, h, scale, paint, live]);
 
   const cancel = useCallback(() => {
-    window.clearInterval(countdown.current);
+    window.clearTimeout(countdown.current);
     countdown.current = undefined;
     setCount(0);
   }, []);
@@ -118,14 +118,20 @@ export function CameraApp({ active }: { active: boolean }) {
     if (countdown.current !== undefined) return cancel();
     if (!delay) return capture();
     const token = generation.current;
-    let left = delay;
-    setCount(left);
-    countdown.current = window.setInterval(() => {
+    const deadline = performance.now() + delay * 1000;
+    function tick() {
       if (token !== generation.current || document.hidden) return cancel();
-      if (--left > 0) return setCount(left);
-      cancel();
-      timedCapture.current();
-    }, 1000);
+      const remaining = deadline - performance.now();
+      if (remaining <= 0) {
+        cancel();
+        timedCapture.current();
+        return;
+      }
+      const seconds = Math.ceil(remaining / 1000);
+      setCount(seconds);
+      countdown.current = window.setTimeout(tick, remaining - (seconds - 1) * 1000);
+    }
+    tick();
   }
   const toggleMirror = () => setMirrored(m => !m);
   const cycleZoom = () => setZoom(z => z === 2 ? 1 : z + .5);
@@ -152,7 +158,7 @@ export function CameraApp({ active }: { active: boolean }) {
       {(live || cam.pending || cam.starting) && <button className="cmd" onClick={() => { cancel(); cam.stop(); }}>Turn off camera</button>}
       <button className="cmd" onClick={() => { cancel(); setPaint(!paint); }}>{paint ? "Camera mode" : "Paint mode"}</button>
       <select aria-label="Preferred resolution" title="Preferred resolution, if available" value={cam.quality}
-        disabled={cam.pending} onChange={e => {
+        disabled={cam.pending || cam.starting} onChange={e => {
           cancel();
           if (live) void cam.enable(cam.device, +e.target.value);
           else cam.setQuality(+e.target.value);

@@ -71,10 +71,10 @@ export function useCamera(active: boolean) {
   }, [active, discover, stop]);
 
   useEffect(() => {
-    if (!starting) return;
-    const timer = window.setTimeout(() => stop("Preview timed out. Reconnect the camera and retry."), 12000);
+    if (!starting || pending) return;
+    const timer = window.setTimeout(() => stop("Preview timed out. Select a lower resolution and retry."), 12000);
     return () => clearTimeout(timer);
-  }, [starting, stop]);
+  }, [starting, pending, stop]);
 
   function ready() {
     const node = video.current;
@@ -91,6 +91,10 @@ export function useCamera(active: boolean) {
     if (!window.isSecureContext) return stop("Insecure page. Open the HTTPS version to use Camera.");
     if (!navigator.mediaDevices?.getUserMedia) return stop("Camera unsupported. Try an updated browser.");
     const token = ++generation.current;
+    // getUserMedia may never settle. Invalidate late grants even after retry.
+    const timeout = window.setTimeout(() => {
+      if (token === generation.current) stop("Camera request timed out. Check permissions or try a lower resolution.");
+    }, 20000);
     setPending(true);
     setError("");
     const resolution = { height: { ideal: height }, width: { ideal: height === 480 ? 640 : height * 16 / 9 } };
@@ -133,6 +137,7 @@ export function useCamera(active: boolean) {
         setError(errors[(e as Error).name] ?? "Camera initialization failed. Reconnect it and retry.");
       }
     } finally {
+      clearTimeout(timeout);
       if (token === generation.current) setPending(false);
     }
   }
