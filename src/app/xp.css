@@ -937,8 +937,8 @@ img[src*="terminal.png"] {
 .xp-ie__addrbar input {
   flex: 1;
   min-width: 0;
-  height: 24px;
-  padding: 0 6px;
+  resize: vertical;
+  padding: 3px 6px;
   font-size: 12px;
   border: 1px solid #7f9db9;
   background: #fff;
@@ -1149,13 +1149,6 @@ img[src*="terminal.png"] {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  transition: transform 180ms ease-out;
-}
-.xp-cam__video.is-hidden {
-  visibility: hidden;
-}
-.xp-cam__video.is-mirror {
-  transform: scaleX(-1);
 }
 .xp-cam:focus,
 .xp-paint:focus {
@@ -1372,16 +1365,6 @@ img[src*="terminal.png"] {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  transition: transform 180ms ease-out;
-}
-.xp-paint__video.is-zoom {
-  transform: scale(1.8);
-}
-.xp-paint__video.is-mirror {
-  transform: scaleX(-1);
-}
-.xp-paint__video.is-zoom.is-mirror {
-  transform: scale(1.8) scaleX(-1);
 }
 /* Paint canvas stays a white document (like MS Paint) when the camera
  * is off; the notice sits on the white page instead of a dark overlay. */
@@ -1404,10 +1387,10 @@ img[src*="terminal.png"] {
 /* floating Fonts toolbar (MS Paint text-tool style) */
 .xp-paint__fonts {
   position: absolute;
-  top: 8px;
-  right: 8px;
-  width: 300px;
-  max-width: calc(100% - 16px);
+  right: 4px;
+  width: 252px;
+  max-width: calc(100% - 8px);
+  overflow: auto;
   background: #ece9d8;
   border: 1px solid #716f64;
   box-shadow: 2px 2px 6px rgba(0, 0, 0, 0.35);
@@ -1472,18 +1455,39 @@ img[src*="terminal.png"] {
 .xp-paint__draw.is-live {
   cursor: crosshair;
 }
-.xp-paint__caption {
+.xp-paint__caption, .xp-flash {
   position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  margin: 0;
-  padding: 5px 10px;
-  background: rgba(0, 0, 0, 0.55);
-  font-size: 14px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.xp-caption-drag {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 26px;
+  display: grid;
+  place-items: center;
+  color: white;
+  font: bold 18px Arial;
+  border-right: 1px dotted #fff8;
+  touch-action: none;
+  cursor: ns-resize;
+}
+.xp-countdown {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  color: white;
+  background: #0a246ad9;
+  border: 1px solid white;
+  padding: 4px 12px;
+  font-size: 24px;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .xp-flash { animation: xp-shutter 220ms ease-out; }
+  @keyframes xp-shutter { from { background: #ffffff52; } to { background: transparent; } }
 }
 .xp-paint__handle {
   position: absolute;
@@ -1509,25 +1513,19 @@ img[src*="terminal.png"] {
 .xp-paint__captionbar {
   display: flex;
   align-items: center;
-  gap: 8px;
-  flex-shrink: 0;
-  padding: 4px 8px;
-  background: #ece9d8;
-  border-top: 1px solid #aca899;
-  font-size: 11px;
-  color: #333;
+  padding: 0 4px 4px;
+  gap: 3px;
 }
-.xp-paint__captionbar input {
-  flex: 1;
-  min-width: 0;
-  height: 24px;
+.xp-paint__captionbar input { min-width: 0; flex: 1; }
+.xp-paint__captionbar button {
+  border: 1px solid #716f64;
+  background: linear-gradient(#fff, #e3e0cf);
+  border-radius: 2px;
   padding: 0 6px;
-  font-size: 12px;
-  border: 1px solid #7f9db9;
-  background: #fff;
-  color: #111;
-  outline: none;
+  height: 25px;
+  cursor: pointer;
 }
+.xp-paint__captionbar button:last-child { border-color: #145acd; font-weight: bold; }
 .xp-paint__colors {
   display: flex;
   align-items: center;
@@ -1574,21 +1572,6 @@ img[src*="terminal.png"] {
   border: 1px solid #808080;
   padding: 0;
   cursor: pointer;
-}
-.xp-paint__capture {
-  display: flex;
-  gap: 6px;
-  margin-left: auto;
-  flex-shrink: 0;
-}
-.xp-cam__strip.is-compact {
-  max-height: 100px;
-}
-.xp-cam__strip.is-compact .xp-cam__shot {
-  width: 84px;
-}
-.xp-cam__strip.is-compact .xp-cam__shot img {
-  height: 46px;
 }
 .xp-paint__status {
   display: flex;
@@ -2090,8 +2073,7 @@ img[src*="terminal.png"] {
     overflow-x: auto;
   }
   .xp-paint__colors { gap: 8px; }
-  .xp-paint__capture { margin-left: 0; width: 100%; }
-  .xp-paint__capture .cmd { flex: 1; }
+
   .xp-paint__hint { display: none; }
 
   .xp-cam__finder { min-height: 200px; }
@@ -2329,7 +2311,7 @@ img[src*="terminal.png"] {
 @container xpwin (max-width: 26rem) {
   .xp-shellview__card div { grid-template-columns: minmax(0, 1fr); gap: 1px; }
   .xp-win-body .log li, .xp-win-body .spec > div { grid-template-columns: minmax(0, 1fr); gap: 4px; }
-  .xp-paint__main { min-height: 310px; }
+  .xp-paint__main { min-height: 270px; }
   .xp-win-body .ide-title__go kbd { display: none; }
 }
 .xp-boot__skip { bottom: max(4px, 11% - 44px); }
@@ -2337,3 +2319,110 @@ img[src*="terminal.png"] {
 
 .xp-startmenu__list--places .xp-startmenu__sub,
 .xp-startmenu__foot .xp-startmenu__sub { opacity: 1; }
+
+/* Camera and Paint share a stable video element and the same XP controls. */
+.xp-cam__main { display: flex; flex: 1; min-height: 210px; }
+.xp-cam__toolbar, .xp-paint__colors {
+  color: #111;
+  font-size: 11px;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.xp-cam__toolbar select {
+  height: 30px;
+  max-width: min(100%, 145px);
+  font: inherit;
+  color: inherit;
+  background: white;
+  border: 1px solid #7f9db9;
+}
+.xp-win-body :is(.xp-cam, .xp-paint) .cmd { padding: 3px 7px; }
+:is(.xp-cam, .xp-paint) button:disabled { opacity: .55; cursor: default; }
+:is(.xp-cam, .xp-paint) :focus-visible { outline: 2px solid #145acd; outline-offset: -2px; }
+.xp-cam__off { overflow: auto; justify-content: safe center; }
+.xp-cam__count { color: #494949; }
+.xp-cam__toolbar select[aria-label="Switch camera"] { width: 106px; }
+.xp-camera-info { margin-left: auto; display: flex; flex-direction: column; text-align: right; }
+.xp-cam__toolbar .xp-cam__count { flex: none; }
+@container xpwin (min-width: 46rem) {
+  .xp-cam__toolbar { gap: 4px; }
+  .xp-win-body .xp-cam__toolbar .cmd { padding-inline: 4px; }
+}
+.xp-caption-strip {
+  position: absolute;
+  inset-inline: 0;
+}
+.xp-caption-strip textarea, .xp-caption-strip button {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  border-radius: 0;
+  cursor: text;
+  background: transparent;
+}
+.xp-caption-strip textarea {
+  resize: none;
+  color-scheme: dark;
+  padding: 8px 28px;
+  text-align: center;
+  background: rgba(0,0,0,.58);
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.xp-caption-strip textarea::placeholder { color: #fff; opacity: .8; }
+.xp-paint .xp-caption-strip textarea:focus-visible { outline: 1px dotted #fffa; outline-offset: -1px; }
+.xp-ink { width: 84px; }
+.xp-paint__colors .xp-paint__swatches { flex: 1 1 240px; grid-template-columns: repeat(14, minmax(12px, 1fr)); max-width: 390px; grid-template-rows: repeat(2, 20px); }
+.xp-photo-open { display: block; width: 100%; padding: 0; cursor: pointer; }
+.xp-photo {
+  width: min(94vw, 1400px);
+  max-height: 94dvh;
+  margin: auto;
+  padding: 2px;
+  border: 3px solid #0058e6;
+  background: #ece9d8;
+  color: #111;
+}
+.xp-photo::backdrop { background: #0006; }
+.xp-photo img { width: 100%; height: auto; max-height: 70dvh; object-fit: contain; background: #111; }
+.xp-photo a, .xp-photo button { cursor: pointer; text-decoration: underline; padding: 4px; }
+@container xpwin (max-width: 37rem) {
+  .xp-cam__toolbar { padding: 4px; }
+}
+@container xpwin (max-width: 300px) {
+  .xp-paint__options { flex: none; display: grid; grid-template-columns: repeat(2, 26px); padding: 4px; gap: 3px; }
+  .xp-paint__size { width: 26px; height: 26px; }
+  .xp-paint__size:last-child { grid-column: span 2; width: auto; }
+  .xp-paint__tools { grid-template-columns: repeat(6, 26px); grid-auto-rows: 26px; gap: 2px; }
+  .xp-paint__side { justify-content: space-around; }
+}
+.xp-cam__toolbar button[aria-pressed=true], .xp-paint__colors button[aria-pressed=true] {
+  box-shadow: inset 1px 1px 3px #507399 !important;
+}
+.xp-paint__side > * { flex-shrink: 0; }
+.xp-paint__fonts-row select:last-of-type { width: 46px; }
+.xp-paint__fonts-title button { min-width: 24px; }
+.xp-cam__shot button, .xp-cam__shot a { min-height: 24px; }
+.xp-cam__strip { max-height: none; }
+.xp-paint__swatch[aria-pressed=true] { box-shadow: inset 0 0 0 1px white, inset 0 0 0 3px #111; }
+
+.xp-camera-menu { color: #111; align-items: center; }
+.xp-camera-menu > div { position: relative; }
+.xp-camera-menu button { padding: 2px 7px; cursor: pointer; font: inherit; }
+.xp-camera-menu .xp-camera-view {
+  position: absolute;
+  z-index: 6;
+  top: 100%;
+  left: 0;
+  width: 128px;
+  border: 1px solid #716f64;
+  padding: 6px;
+  background: #fff;
+  box-shadow: 2px 2px 3px #0004;
+}
+.xp-camera-menu .xp-camera-exit { margin-left: auto; color: #0a246a; font-weight: bold; }
+.xp-camera-menu button:is(:hover, :focus-visible, [aria-expanded=true]) { background: #316ac5; color: white; }
+.xp-camera-settings { display: contents; }
+[data-photo=true] :is(.xp-camera-settings > *, .xp-paint__handle, .xp-flash) { visibility: hidden; }
+[data-photo=true] .xp-paint__draw.is-live { cursor: default; }

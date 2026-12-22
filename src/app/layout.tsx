@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { JetBrains_Mono, Space_Grotesk } from "next/font/google";
+import localFont from "next/font/local";
 import Script from "next/script";
 import { profile } from "@/lib/content";
 import { THEME_BOOT_SCRIPT } from "@/lib/session";
@@ -9,16 +9,16 @@ import "./ide.css";
 import "./xp.css";
 import "./portfolio.css";
 
-const jetbrains = JetBrains_Mono({
-  subsets: ["latin"],
-  weight: ["400", "500", "700"],
+const jetbrains = localFont({
+  src: "./fonts/jetbrains-mono-latin.woff2",
+  weight: "400 700",
   display: "swap",
   variable: "--font-jetbrains",
 });
 
-const grotesk = Space_Grotesk({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
+const grotesk = localFont({
+  src: "./fonts/space-grotesk-latin.woff2",
+  weight: "400 700",
   display: "swap",
   variable: "--font-grotesk",
 });
