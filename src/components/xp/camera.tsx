@@ -31,14 +31,14 @@ import { Gallery, usePhotos } from "./gallery";
 type PaintTool = { id: string; label: string; hint: string; Icon: LucideIcon };
 
 const PAINT_TOOLS: PaintTool[] = [
-  { id: "pencil", label: "Pencil", hint: "Draws a free-form line one pixel wide.", Icon: Pencil },
+  { id: "pencil", label: "Pencil", hint: "Draws a fine free-form line.", Icon: Pencil },
   { id: "brush", label: "Brush", hint: "Draws with a brush.", Icon: Paintbrush },
   { id: "airbrush", label: "Airbrush", hint: "Draws with an airbrush.", Icon: SprayCan },
   { id: "eraser", label: "Eraser", hint: "Erases back to the live picture.", Icon: Eraser },
   { id: "fill", label: "Fill With Color", hint: "Fills an enclosed area with color.", Icon: PaintBucket },
   { id: "picker", label: "Pick Color", hint: "Picks a color from the drawing layer.", Icon: Pipette },
-  { id: "magnifier", label: "Magnifier", hint: "Zooms the live picture in and out.", Icon: ZoomIn },
-  { id: "text", label: "Text", hint: "Adds a caption, burned into captures.", Icon: Type },
+  { id: "magnifier", label: "Magnifier", hint: "Tap the picture to cycle 1×, 1.5× and 2×.", Icon: ZoomIn },
+  { id: "text", label: "Text", hint: "Drag the caption or use the position slider.", Icon: Type },
   { id: "line", label: "Line", hint: "Draws a straight line.", Icon: Minus },
   { id: "rect", label: "Rectangle", hint: "Draws a rectangle.", Icon: Square },
   { id: "ellipse", label: "Ellipse", hint: "Draws an ellipse.", Icon: Ellipse },
@@ -167,8 +167,8 @@ export function CameraApp({ active }: { active: boolean }) {
         ⇋ {mirrored ? "Mirrored" : "Normal"}
       </button>
       <button className="cmd" onClick={() => setZoom(1)} disabled={zoom === 1} aria-label="Reset zoom">{zoom}×</button>
-      <span role="status">{cam.pending ? "Requesting camera…" : live ? cam.dimensions : "Camera off"}</span>
-      <span className="xp-cam__count">{gallery.photos.length}/12 · session only</span>
+      <span role="status">{cam.pending ? "Requesting camera…" : cam.starting ? "Starting camera…" : live ? cam.dimensions : "Camera off"}</span>
+      <span title="Only the newest 12 photos are kept until Camera closes." className="xp-cam__count">{gallery.photos.length}/12 · session only</span>
       {live && cam.error && <span role="alert">{cam.error}</span>}
       <span className="sr-only" role="status">{gallery.message}</span>
     </div>
@@ -246,11 +246,11 @@ export function CameraApp({ active }: { active: boolean }) {
               onPointerDown={e => {
                 if (!e.isPrimary || e.button !== 0) return;
                 e.currentTarget.setPointerCapture(e.pointerId);
-                drag.current = { id: e.pointerId, offset: e.clientY - layout.top - layout.bar / 2 };
+                drag.current = { id: e.pointerId, offset: e.clientY - e.currentTarget.getBoundingClientRect().top - layout.bar / 2 };
               }}
               onPointerMove={e => {
                 if (drag.current?.id !== e.pointerId) return;
-                const y = e.clientY - drag.current.offset;
+                const y = e.clientY - e.currentTarget.parentElement!.getBoundingClientRect().top - drag.current.offset;
                 setPosition(Math.min(h - layout.bar / 2, Math.max(layout.bar / 2, y)) / h);
               }}
               onLostPointerCapture={() => { drag.current = null; }} />}
@@ -261,7 +261,7 @@ export function CameraApp({ active }: { active: boolean }) {
             <span className="xp-paint__handle xp-paint__handle--se" aria-hidden="true" />
           </>}
           {!!count && <strong className="xp-countdown" role="status">{count}</strong>}
-          {gallery.photos[0] && <div key={gallery.photos[0].id} className="xp-flash" />}
+          {gallery.lastCapture > 0 && <div key={gallery.lastCapture} className="xp-flash" />}
         </div>
       </div>
       {controls}
@@ -344,6 +344,7 @@ export function CameraApp({ active }: { active: boolean }) {
                 type="button"
                 className="xp-paint__swatch"
                 style={{ background: c }}
+                aria-pressed={c === (background ? bg : text ? color : fg).toUpperCase()}
                 title={`${c} — click for foreground, right-click for background`}
                 aria-label={`Use ${c} as ${background ? "background" : "foreground"} color`}
                 onClick={() => background ? setBg(c) : text ? setColor(c) : setFg(c)}

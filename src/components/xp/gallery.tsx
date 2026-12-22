@@ -8,6 +8,7 @@ export function usePhotos() {
   const urls = useRef(new Set<string>());
   const sequence = useRef({ id: 0 });
   const saving = useRef(false);
+  const [lastCapture, setLastCapture] = useState(0);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   useEffect(() => {
@@ -42,10 +43,11 @@ export function usePhotos() {
       urls.current.add(url);
       const photo = { id, url, width: frame.width, height: frame.height };
       setPhotos(list => [photo, ...list].slice(0, 12));
+      setLastCapture(id);
       setMessage(`Saved photo ${id} to session gallery`);
     }, "image/png");
   }
-  return { photos, save, busy, message, remove: (id: number) => setPhotos(list => list.filter(p => p.id !== id)) };
+  return { photos, save, busy, message, lastCapture, remove: (id: number) => setPhotos(list => list.filter(p => p.id !== id)) };
 }
 
 export function Gallery({ photos, remove }: Pick<ReturnType<typeof usePhotos>, "photos" | "remove">) {
