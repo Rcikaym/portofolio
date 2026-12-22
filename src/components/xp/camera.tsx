@@ -242,7 +242,9 @@ export function CameraApp({ active }: { active: boolean }) {
           {live && paint && layout && <>
             <canvas className="xp-paint__caption" ref={captionRef} width={Math.round(w * scale)}
               height={Math.round(h * scale)} role="img" aria-label={caption}>{caption}</canvas>
-            {text && <div className="xp-caption-drag" aria-hidden="true" style={{ top: layout.top, height: layout.bar }}
+            {text && <div className="xp-caption-drag" aria-hidden="true" style={{
+              top: `${100 * layout.top / h}%`, height: `${100 * layout.bar / h}%`,
+            }}
               onPointerDown={e => {
                 if (!e.isPrimary || e.button !== 0) return;
                 e.currentTarget.setPointerCapture(e.pointerId);
