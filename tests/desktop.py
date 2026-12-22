@@ -1,6 +1,7 @@
 """Run against npm start with Python Playwright and Chromium.
-Set TEST_WEBKIT=1 to also check desktop icons with Playwright WebKit.
+Set TEST_WEBKIT=1 to check icons and the camera layout with Playwright WebKit.
 """
+import camera
 import os
 import shutil
 import subprocess
@@ -271,59 +272,6 @@ def start_shortcuts(browser):
     print("Start shortcuts and touch search passed", flush=True)
 
 
-def camera_lifecycle(browser):
-    p = page(browser, 751, 854)
-    # Keep references to Chromium's actual synthetic tracks after React unmounts
-    # the video. The first request models a denial without a real permission UI.
-    p.add_init_script("""(() => {
-      const media = navigator.mediaDevices;
-      const acquire = media.getUserMedia.bind(media);
-      window.requests = [];
-      window.tracks = [];
-      media.getUserMedia = async constraints => {
-        requests.push(constraints.video.facingMode);
-        if (requests.length === 1) throw new DOMException("Denied", "NotAllowedError");
-        const stream = await acquire(constraints);
-        tracks.push(stream.getVideoTracks()[0]);
-        return stream;
-      };
-    })()""")
-    visit(p, "?app=camera")
-    turn_on = p.get_by_role("button", name="Turn on camera")
-    capture = p.get_by_role("button", name="Capture", exact=True)
-
-    def check_stream(index, mode):
-        p.wait_for_function("""i => {
-          const video = document.querySelector('video');
-          return tracks[i]?.readyState === 'live' && video?.videoWidth > 0 &&
-            video.srcObject?.getVideoTracks()[0] === tracks[i];
-        }""", arg=index)
-        assert p.evaluate("requests.at(-1)") == mode
-        assert p.evaluate("tracks.slice(0,-1).every(t => t.readyState === 'ended')")
-
-    turn_on.tap()
-    expect(p.get_by_text("Camera blocked")).to_be_visible()
-    expect(capture).to_be_disabled()
-    p.get_by_role("button", name="Try again").tap()
-    check_stream(0, "user")
-    p.get_by_role("button", name="Switch camera").tap()
-    check_stream(1, "environment")
-    p.get_by_role("button", name="Paint mode").tap()
-    p.get_by_role("button", name="Switch", exact=True).tap()
-    check_stream(2, "user")
-    p.get_by_label("Minimize Camera", exact=True).tap()
-    p.wait_for_function("tracks[2].readyState === 'ended'")
-    p.locator(".xp-task").tap()
-    expect(turn_on).to_be_visible()
-    expect(capture).to_be_disabled()
-    turn_on.tap()
-    check_stream(3, "user")
-    p.get_by_label("Close Camera", exact=True).tap()
-    p.wait_for_function("tracks.length === 4 && tracks.every(t => t.readyState === 'ended')")
-    p.close()
-    print("Camera denial, retry, facing modes and stream cleanup passed", flush=True)
-
-
 def paint_tools(browser):
     p = page(browser, 960, 820)
     visit(p, "?app=camera")
@@ -377,19 +325,19 @@ def paint_tools(browser):
     drag()
     pencil = ink()
     assert pencil > 100
-    button("Clear").tap()
+    button("Clear drawing").tap()
     tool("Brush")
     drag()
     assert ink() > pencil and pixel(130, 180) == red
     tool("Eraser")
     drag()
     assert pixel(130, 180)[3] == 0
-    button("Clear").tap()
+    button("Clear drawing").tap()
     tool("Airbrush")
     drag()
     assert ink() > 0
     for shape in ["Line", "Ellipse", "Rounded Rectangle", "Rectangle"]:
-        button("Clear").tap()
+        button("Clear drawing").tap()
         tool(shape)
         drag()
         assert ink() > 0, shape
@@ -407,9 +355,9 @@ def paint_tools(browser):
     canvas.tap(position={"x": 130, "y": 100})
     expect(p.locator(".xp-paint__colorbox")).to_have_attribute(
         "aria-label", "Foreground #ed1c24, background #FFFFFF")
-    button("Clear").tap()
+    button("Clear drawing").tap()
     tool("Magnifier")
-    assert video.evaluate("el => el.classList.contains('is-zoom')")
+    expect(button("Reset zoom")).to_have_text("1.5×")
     drag()
     assert ink() == 0
     tool("Fill With Color")
@@ -441,13 +389,13 @@ def paint_tools(browser):
       const ctx = c.getContext('2d');
       ctx.drawImage(img, 0, 0);
       const [r,g,b] = ctx.getImageData(10,10,1,1).data;
-      const row = ctx.getImageData(0,c.height-40,c.width,40).data;
+      const row = ctx.getImageData(0,Math.floor(c.height*.74)-20,c.width,40).data;
       let text = 0, bar = 0;
       for (let i = 0; i < row.length; i += 4) {
         if (row[i] > 200 && row[i+1] < 65 && row[i+2] < 65) text++;
         if (row[i] < 140 && row[i] === row[i+1]) bar++;
       }
-      return img.src.startsWith('data:image/png') && r+g+b === 765 && text > 20 && bar > 500;
+      return img.src.startsWith('blob:') && r+g+b === 765 && text > 20 && bar > 500;
     }""")
     button("Delete").tap()
     expect(shot).to_have_count(0)
@@ -615,6 +563,7 @@ with sync_playwright() as pw:
     if os.environ.get("TEST_WEBKIT"):
         with pw.webkit.launch() as webkit:
             desktop_icons(webkit)
+            camera.camera_sizes(webkit, BASE, 1)
     browser = pw.chromium.launch(executable_path=shutil.which("chromium"),
                                  args=["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"])
     try:
@@ -622,7 +571,12 @@ with sync_playwright() as pw:
         internet_explorer(browser)
         document_instances(browser)
         start_shortcuts(browser)
-        camera_lifecycle(browser)
+        camera.camera_lifecycle(page(browser, 390, 844), BASE)
+        camera.photo_tests(page(browser), BASE)
+        camera.parity(page(browser, 1024, 768), BASE)
+        camera.paint_history(page(browser), BASE)
+        for dpr in (1, 2, 3):
+            camera.camera_sizes(browser, BASE, dpr)
         paint_tools(browser)
         career_print(browser)
         exercise(browser)
