@@ -57,6 +57,7 @@ const BRUSH_SIZES = [3, 7, 12];
 export function CameraApp({ active }: { active: boolean }) {
   const { video: videoRef, streamRef, generation, ...cam } = useCamera(active);
   const gallery = usePhotos();
+  const [format, setFormat] = useState("3:4");
   const [paint, setPaint] = useState(false);
   const [photo, setPhoto] = useState(false);
   const [menu, setMenu] = useState(false);
@@ -78,7 +79,8 @@ export function CameraApp({ active }: { active: boolean }) {
     fontSize: number; fontBold: boolean; fontItalic: boolean;
   } | null>(null);
   const [cursor, setCursor] = useState<string | null>(null);
-  const [mirrored, setMirrored] = useState(true);
+  const [mirror, setMirror] = useState({ user: true, environment: false });
+  const mirrored = mirror[cam.facing];
   const [brushSize, setBrushSize] = useState(7);
   const [zoom, setZoom] = useState(1);
   const [delay, setDelay] = useState(0);
@@ -171,7 +173,7 @@ export function CameraApp({ active }: { active: boolean }) {
     }
     tick();
   }
-  const toggleMirror = () => setMirrored(m => !m);
+  const toggleMirror = () => setMirror(m => ({ ...m, [cam.facing]: !m[cam.facing] }));
   const cycleZoom = () => setZoom(z => z === 2 ? 1 : z + .5);
   const changeTool = (id: string) => {
     setPhoto(false);
@@ -254,7 +256,15 @@ export function CameraApp({ active }: { active: boolean }) {
       {photo && <button className="xp-camera-exit" aria-label="Exit photo-ready view"
         onClick={() => setPhoto(false)}>Exit</button>}
     </div>
-    <div data-photo={photo && live} className={paint ? "xp-paint xp-mode-swap" : "xp-cam xp-mode-swap"} tabIndex={-1} onKeyDown={onKey}>
+    <div data-format={format} data-photo={photo && live} className={paint ? "xp-paint xp-mode-swap" : "xp-cam xp-mode-swap"} tabIndex={-1} onKeyDown={onKey}>
+      <div className="xp-camera-mobile" role="group" aria-label="Mobile camera">
+        {["4:3", "3:4", "9:16"].map(value => (
+          <button key={value} className="cmd" aria-pressed={format === value}
+            onClick={() => { cancel(); setFormat(value); }}>{value === "9:16" ? "Story 9:16" : value}</button>
+        ))}
+        <button className="cmd" aria-label="Flip camera" disabled={!live || cam.pending}
+          onClick={() => { cancel(); void cam.flip(); }}>⇄ Flip</button>
+      </div>
       <div className={paint ? "xp-paint__main" : "xp-cam__main"}>
         {paint && (
           <div className="xp-paint__side">

@@ -2426,3 +2426,98 @@ img[src*="terminal.png"] {
 .xp-camera-settings { display: contents; }
 [data-photo=true] :is(.xp-camera-settings > *, .xp-paint__handle, .xp-flash) { visibility: hidden; }
 [data-photo=true] .xp-paint__draw.is-live { cursor: default; }
+
+.xp-camera-mobile { display: none; }
+@media (max-width: 600px), (max-width: 1000px) and (max-height: 500px), (max-width: 1000px) and (pointer: coarse) {
+  .xp-camera-mobile {
+    display: flex;
+    flex: none;
+    gap: 4px;
+    align-items: center;
+    justify-content: center;
+    padding: 3px 4px;
+    background: var(--xp-chrome);
+    color: #111;
+    font: 11px Tahoma, sans-serif;
+  }
+
+  .xp-camera-mobile .cmd { flex: 1; max-width: 100px; white-space: nowrap; }
+  .xp-camera-mobile .cmd:nth-child(3) { flex: 1.7; }
+  .xp-win-body .xp-camera-mobile .cmd[aria-pressed=true] {
+    background: linear-gradient(#dceeff, #b4d4fa) !important;
+    border-color: #245edb !important;
+    box-shadow: inset 1px 1px 3px #507399 !important;
+  }
+  /* The window sets the available height. Gallery items never change the crop. */
+  :is(.xp-cam, .xp-paint)[data-format] {
+    container-type: size;
+    --frame: .75;
+    --controls: 84px;
+  }
+  [data-format="4:3"]:is(.xp-cam, .xp-paint) { --frame: calc(4 / 3); }
+  [data-format="9:16"]:is(.xp-cam, .xp-paint) { --frame: .5625; }
+  .xp-paint[data-format] { --controls: 155px; }
+  [data-format] :is(.xp-cam__main, .xp-paint__main) {
+    flex: none;
+    min-height: 0;
+    align-items: center;
+    flex-direction: column;
+    background: #151515;
+  }
+  [data-format] :is(.xp-cam__finder, .xp-paint__canvaswrap) {
+    flex: none;
+    min-height: 0;
+    width: min(100%, max(210px, (100cqh - var(--controls)) * var(--frame)));
+    aspect-ratio: var(--frame);
+  }
+  [data-format] .xp-paint__side {
+    width: 100%;
+    flex-direction: row;
+    border-right: 0;
+    border-bottom: 1px solid #aca899;
+  }
+  [data-format] .xp-paint__tools { grid-template-columns: repeat(6, 28px); grid-auto-rows: 28px; padding: 4px; }
+  [data-format] .xp-paint__options { flex-direction: row; align-items: center; border-top: 0; }
+  [data-format] .xp-paint__size { width: 28px; height: 28px; }
+  [data-format] .xp-cam__shot img { object-fit: contain; }
+  [data-format] .xp-cam__toolbar { padding: 4px; }
+  [data-format] .xp-camera-mobile .cmd { padding-inline: 3px; }
+  [data-format] .xp-paint__options { flex: none; }
+  @container xpwin (max-width: 300px) {
+    [data-format] .xp-paint__tools { grid-template-columns: repeat(6, 26px); grid-auto-rows: 26px; }
+    [data-format] .xp-paint__size { width: 26px; height: 26px; }
+    [data-format] .xp-paint__size:last-child { width: auto; }
+  }
+}
+
+/* Short phones keep the shutter beside the picture instead of below it. */
+@media (min-width: 540px) and (max-width: 1000px) and (max-height: 500px) {
+  :is(.xp-cam, .xp-paint)[data-format] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(298px, 48%, 430px);
+    align-content: start;
+    background: #151515;
+  }
+  [data-format] :is(.xp-cam__main, .xp-paint__main) { display: contents; }
+  [data-format] :is(.xp-cam__finder, .xp-paint__canvaswrap) {
+    grid-area: 1 / 1 / 7 / 2;
+    place-self: start center;
+    width: min(100%, max(174px, 100cqh * var(--frame)));
+    position: sticky;
+    top: 0;
+  }
+  [data-format] .xp-paint__side { min-height: 68px; }
+  [data-format="9:16"] :is(.xp-cam__finder, .xp-paint__canvaswrap) {
+    width: max(132px, 100cqh * var(--frame));
+  }
+  [data-format="9:16"] .xp-paint__fonts-row { flex-wrap: wrap; }
+  [data-format="9:16"] .xp-paint__fonts-row select:first-of-type { flex-basis: 100%; }
+  [data-format="9:16"] .xp-paint__captionbar { flex-wrap: wrap; justify-content: space-evenly; }
+  [data-format="9:16"] .xp-paint__captionbar input { flex-basis: 100%; }
+  [data-format="9:16"] .xp-paint__captionbar button { padding-inline: 3px; }
+  [data-format] :is(.xp-camera-mobile, .xp-paint__side, .xp-cam__toolbar,
+    .xp-paint__colors, .xp-paint__status, .xp-cam__strip) {
+    grid-column: 2;
+    min-width: 0;
+  }
+}
