@@ -572,6 +572,7 @@ with sync_playwright() as pw:
         document_instances(browser)
         start_shortcuts(browser)
         camera.camera_lifecycle(page(browser, 390, 844), BASE)
+        camera.mobile_camera(page(browser, 414, 800), BASE)
         camera.photo_tests(page(browser), BASE)
         camera.caption_sessions(page(browser), BASE)
         camera.deadlines(page(browser), BASE)

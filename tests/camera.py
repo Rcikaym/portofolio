@@ -21,17 +21,17 @@ MEDIA = """(() => {
     if (window.failure) throw new DOMException("Test", failure)
     const id = opts.video.deviceId?.exact || devices[0]
     const c = document.createElement('canvas')
-    c.width = 640
-    c.height = 480
+    c.width = window.portraitStream ? 360 : 640
+    c.height = window.portraitStream ? 640 : 480
     const ctx = c.getContext('2d')
     function render() {
       // Encode source x in red and y in green. The blue marker identifies the left side.
       for (let x = 0; x < 640; x += 4) {
         ctx.fillStyle = 'rgb(' + Math.floor(x/3) + ', 0, ' + (x < 320 ? 200 : 0) + ')'
-        ctx.fillRect(x,0,4,480)
+        ctx.fillRect(x,0,4,c.height)
       }
       ctx.globalCompositeOperation = 'lighter'
-      for (let y = 0; y < 480; y += 4) {
+      for (let y = 0; y < c.height; y += 4) {
         ctx.fillStyle = 'rgb(0,' + Math.floor(y/2) + ',0)'
         ctx.fillRect(0,y,640,4)
       }
@@ -610,3 +610,85 @@ def stress(p, url):
         expect(p.locator(".xp-cam__shot")).to_have_count(0)
     p.close()
     print("Rapid switching, reduced keyboard space, orientation, edge strokes and gallery stress passed", flush=True)
+
+
+def mobile_camera(p, url):
+    start(p, url)
+    p.evaluate("""() => {
+      devices = ['Front Camera', 'Back Camera']
+      const media=navigator.mediaDevices, get=media.getUserMedia
+      window.busyLens=false
+      media.getUserMedia=async opts=>{
+        if (tracks.some(t=>t.readyState==='live')) {
+          window.busyLens=true
+          throw new DOMException('One camera only','NotReadableError')
+        }
+        const side=opts.video.facingMode?.exact
+        if (side && window.ignoreFacing) throw new DOMException('No facing mode','OverconstrainedError')
+        const id=opts.video.deviceId?.exact || devices[side==='environment'?1:0]
+        if (window.blockBack && id===devices[1]) throw new DOMException('Busy','NotReadableError')
+        const stream=await get({...opts,video:{...opts.video,deviceId:{exact:id}}})
+        stream.getVideoTracks()[0].getSettings=()=>({deviceId:id, facingMode:id===devices[1]?'environment':'user'})
+        return stream
+      }
+    }""")
+    button(p, "Turn on camera").tap()
+    capture = button(p, "Capture")
+    flip = button(p, "Flip camera")
+    select = p.get_by_label("Switch camera", exact=True)
+    expect(capture).to_be_enabled()
+    expect(select).to_have_value("Front Camera")
+    flip.tap()
+    expect(select).to_have_value("Back Camera")
+    expect(button(p, "Toggle mirror")).to_have_attribute("aria-pressed", "false")
+    expect(capture).to_be_enabled()
+    flip.tap()
+    expect(select).to_have_value("Front Camera")
+    expect(button(p, "Toggle mirror")).to_have_attribute("aria-pressed", "true")
+    p.evaluate("window.ignoreFacing=true")
+    flip.tap()
+    expect(select).to_have_value("Back Camera")
+    expect(capture).to_be_enabled()
+    select.select_option("Front Camera")
+    expect(capture).to_be_enabled()
+    p.evaluate("window.blockBack=true")
+    flip.tap()
+    expect(p.locator(".xp-cam__toolbar [role=alert]")).to_contain_text("restored")
+    expect(select).to_have_value("Front Camera")
+    expect(capture).to_be_enabled()
+    assert not p.evaluate("busyLens")
+    p.evaluate("window.blockBack=false; window.portraitStream=true")
+    flip.tap()
+    expect(capture).to_be_enabled()
+    shots = p.locator(".xp-cam__shot img")
+    n = 0
+    for paint in (False, True):
+        if paint:
+            button(p, "Paint mode").tap()
+            button(p, "Text").tap()
+            p.locator("textarea").fill("Halo 👋")
+            button(p, "Done").tap()
+        for label, x, y in [("4:3",4,3),("3:4",3,4),("Story 9:16",9,16)]:
+            button(p, label).tap()
+            expect(button(p, label)).to_have_attribute("aria-pressed","true")
+            frame = p.locator("video")
+            box = frame.bounding_box()
+            assert abs(box["width"] - box["height"]*x/y) < .1, box
+            capture.tap()
+            n += 1
+            expect(shots).to_have_count(n)
+            w,h = shots.first.evaluate("async img=>{await img.decode();return [img.naturalWidth,img.naturalHeight]}")
+            assert (w,h) == (360,360*y//x), (label,w,h)
+            assert frame.bounding_box()["height"] == box["height"]
+    p.set_viewport_size(dict(width=844,height=390))
+    expect(capture).to_be_in_viewport()
+    expect(flip).to_be_in_viewport()
+    p.evaluate("window.hold=true")
+    flip.tap()
+    p.wait_for_function("!!window.resumeCamera")
+    button(p, "Turn off camera").tap()
+    p.evaluate("resumeCamera()")
+    p.wait_for_function("tracks.every(t=>t.readyState==='ended')")
+    expect(capture).to_be_disabled()
+    p.close()
+    print("Mobile exclusive lenses, flip fallback, shutdown and six PNG aspect ratios passed", flush=True)
