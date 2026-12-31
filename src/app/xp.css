@@ -2482,6 +2482,7 @@ img[src*="terminal.png"] {
   [data-format] .xp-cam__shot img { object-fit: contain; }
   [data-format] .xp-cam__toolbar { padding: 4px; }
   [data-format] .xp-camera-mobile .cmd { padding-inline: 3px; }
+  [data-format] .xp-paint__options { flex: none; }
   @container xpwin (max-width: 300px) {
     [data-format] .xp-paint__tools { grid-template-columns: repeat(6, 26px); grid-auto-rows: 26px; }
     [data-format] .xp-paint__size { width: 26px; height: 26px; }
@@ -2505,6 +2506,15 @@ img[src*="terminal.png"] {
     position: sticky;
     top: 0;
   }
+  [data-format] .xp-paint__side { min-height: 68px; }
+  [data-format="9:16"] :is(.xp-cam__finder, .xp-paint__canvaswrap) {
+    width: max(132px, 100cqh * var(--frame));
+  }
+  [data-format="9:16"] .xp-paint__fonts-row { flex-wrap: wrap; }
+  [data-format="9:16"] .xp-paint__fonts-row select:first-of-type { flex-basis: 100%; }
+  [data-format="9:16"] .xp-paint__captionbar { flex-wrap: wrap; justify-content: space-evenly; }
+  [data-format="9:16"] .xp-paint__captionbar input { flex-basis: 100%; }
+  [data-format="9:16"] .xp-paint__captionbar button { padding-inline: 3px; }
   [data-format] :is(.xp-camera-mobile, .xp-paint__side, .xp-cam__toolbar,
     .xp-paint__colors, .xp-paint__status, .xp-cam__strip) {
     grid-column: 2;

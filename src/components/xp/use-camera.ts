@@ -58,7 +58,9 @@ export function useCamera(active: boolean) {
       // Mobile browsers can expose only a subset of cameras, even with permission.
       if (stream.getVideoTracks()[0].readyState === "ended") return stop(disconnected);
       setDevices(list);
-      if (id) setDevice(id);
+      const label = stream.getVideoTracks()[0].label;
+      const found = list.find(d => id ? d.deviceId === id : label && d.label === label);
+      if (found) setDevice(found.deviceId);
     } catch {
       // Some browsers grant a stream but restrict device enumeration.
       if (current.current === stream) setDevices([]);
@@ -153,7 +155,13 @@ export function useCamera(active: boolean) {
           const other = devices.filter(d => d.deviceId !== oldId);
           const candidate = other.find(d => pattern.test(d.label)) ?? (other.length === 1 ? other[0] : null);
           if (!candidate) throw e;
-          return byId(candidate.deviceId);
+          const fallback = await byId(candidate.deviceId);
+          const next = fallback.getVideoTracks()[0];
+          if (next && (lens(next) ?? side) === side && (!oldId || next.getSettings().deviceId !== oldId)) {
+            return fallback;
+          }
+          release(fallback);
+          throw e;
         }
       };
       let stream: MediaStream;
