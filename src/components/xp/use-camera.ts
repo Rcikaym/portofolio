@@ -8,6 +8,14 @@ const errors: Record<string, string> = {
   OverconstrainedError: "Camera settings unavailable. Choose another camera or quality.",
   SecurityError: "Camera access disabled. Check your browser settings.",
 };
+type Facing = "user" | "environment";
+function lens(track: MediaStreamTrack): Facing | undefined {
+  const mode = track.getSettings().facingMode;
+  if (mode === "environment" || mode === "user") return mode;
+  if (/back|rear|belakang|environment/i.test(track.label)) return "environment";
+  if (/front|depan|facetime/i.test(track.label)) return "user";
+}
+
 const disconnected = "Camera disconnected. Reconnect it or try another device.";
 const release = (stream: MediaStream | null) => stream?.getTracks().forEach(t => t.stop());
 
@@ -17,6 +25,7 @@ export function useCamera(active: boolean) {
   const generation = useRef(0);
   const [devices, setDevices] = useState<MediaDeviceInfo[]>([]);
   const [device, setDevice] = useState("");
+  const [facing, setFacing] = useState<Facing>("user");
   const [quality, setQuality] = useState(720);
   const [starting, setStarting] = useState(false);
   const [pending, setPending] = useState(false);
@@ -46,9 +55,10 @@ export function useCamera(active: boolean) {
         .filter(d => d.kind === "videoinput" && d.deviceId);
       if (current.current !== stream) return;
       const id = stream.getVideoTracks()[0].getSettings().deviceId;
-      if (id && !list.some(d => d.deviceId === id)) return stop(disconnected);
+      // Mobile browsers can expose only a subset of cameras, even with permission.
+      if (stream.getVideoTracks()[0].readyState === "ended") return stop(disconnected);
       setDevices(list);
-      setDevice(id || list[0]?.deviceId || "");
+      if (id) setDevice(id);
     } catch {
       // Some browsers grant a stream but restrict device enumeration.
       if (current.current === stream) setDevices([]);
@@ -86,7 +96,7 @@ export function useCamera(active: boolean) {
     }
   }
 
-  async function enable(id = "", height = quality) {
+  async function enable(id = "", height = quality, target?: Facing) {
     if (!active || document.hidden) return;
     if (!window.isSecureContext) return stop("Insecure page. Open the HTTPS version to use Camera.");
     if (!navigator.mediaDevices?.getUserMedia) return stop("Camera unsupported. Try an updated browser.");
@@ -100,18 +110,64 @@ export function useCamera(active: boolean) {
     const resolution = { height: { ideal: height }, width: { ideal: height === 480 ? 640 : height * 16 / 9 } };
     const track = current.current?.getVideoTracks()[0];
     try {
-      if (track && id === device) {
+      if (!target && track && id === device) {
         if (height !== quality) await track.applyConstraints(resolution);
         if (token === generation.current) setQuality(height);
         return;
       }
-      const source = id ? { deviceId: { exact: id } } : { facingMode: "user" };
-      const acquire = (opts: MediaTrackConstraints) =>
-        navigator.mediaDevices.getUserMedia({ video: { ...source, ...opts }, audio: false });
-      const stream = await acquire(resolution).catch(e => {
-        if (e.name !== "OverconstrainedError" || token !== generation.current) throw e;
-        return acquire({});
-      });
+      const oldId = track?.getSettings().deviceId || device;
+      const oldLens = track && lens(track);
+      const exclusive = track && (target || oldLens || (id && /back|rear|belakang|front|depan/i.test(
+        devices.find(d => d.deviceId === id)?.label || "")));
+      // iOS can reject a second lens while the first is still running.
+      if (exclusive) {
+        const old = current.current;
+        current.current = null;
+        release(old);
+        if (video.current) video.current.srcObject = null;
+        setLive(false);
+        setDimensions("");
+      }
+      const request = async (source: MediaTrackConstraints) => {
+        const acquire = (opts: MediaTrackConstraints) =>
+          navigator.mediaDevices.getUserMedia({ video: { ...source, ...opts }, audio: false });
+        try {
+          return await acquire(resolution);
+        } catch (e) {
+          if ((e as Error).name !== "OverconstrainedError" || token !== generation.current) throw e;
+          return acquire({});
+        }
+      };
+      const byId = (exact: string) => request({ deviceId: { exact } });
+      const switchLens = async (side: Facing) => {
+        try {
+          const stream = await request({ facingMode: { exact: side } });
+          const next = stream.getVideoTracks()[0];
+          const reported = next && lens(next);
+          if (next && (reported ? reported === side : !oldId || next.getSettings().deviceId !== oldId)) return stream;
+          release(stream);
+          throw new DOMException("Wrong lens", "NotFoundError");
+        } catch (e) {
+          if (token !== generation.current || (e as Error).name === "NotAllowedError") throw e;
+          const pattern = side === "environment" ? /back|rear|belakang/i : /front|depan/i;
+          const other = devices.filter(d => d.deviceId !== oldId);
+          const candidate = other.find(d => pattern.test(d.label)) ?? (other.length === 1 ? other[0] : null);
+          if (!candidate) throw e;
+          return byId(candidate.deviceId);
+        }
+      };
+      let stream: MediaStream;
+      let requested = id;
+      let direction = target;
+      try {
+        stream = target ? await switchLens(target) : id ? await byId(id) : await request({ facingMode: "user" });
+      } catch (e) {
+        if (!exclusive || token !== generation.current || document.hidden || (e as Error).name === "NotAllowedError") throw e;
+        requested = oldId;
+        direction = oldLens ?? facing;
+        stream = oldId ? await byId(oldId) : await request({ facingMode: direction });
+        if (token === generation.current) setError("Could not switch cameras. Previous camera restored.");
+      }
       const node = video.current;
       if (token !== generation.current || !node || document.hidden) return release(stream);
       const next = stream.getVideoTracks()[0];
@@ -124,7 +180,8 @@ export function useCamera(active: boolean) {
       next.onended = () => { if (current.current === stream) stop(disconnected); };
       setLive(false);
       setDimensions("");
-      setDevice(next.getSettings().deviceId || id);
+      setDevice(next.getSettings().deviceId || requested);
+      setFacing(lens(next) ?? direction ?? "user");
       setStarting(true);
       node.srcObject = stream;
       release(previous);
@@ -142,6 +199,7 @@ export function useCamera(active: boolean) {
     }
   }
 
-  return { video, streamRef: current, starting, ready, enable, stop, live, pending, error, devices, device,
+  const flip = () => enable("", quality, facing === "environment" ? "user" : "environment");
+  return { facing, flip, video, streamRef: current, starting, ready, enable, stop, live, pending, error, devices, device,
     dimensions, quality, setQuality, generation };
 }

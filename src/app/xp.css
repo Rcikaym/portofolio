@@ -2426,3 +2426,18 @@ img[src*="terminal.png"] {
 .xp-camera-settings { display: contents; }
 [data-photo=true] :is(.xp-camera-settings > *, .xp-paint__handle, .xp-flash) { visibility: hidden; }
 [data-photo=true] .xp-paint__draw.is-live { cursor: default; }
+
+.xp-camera-mobile { display: none; }
+@media (max-width: 600px), (max-width: 1000px) and (max-height: 500px), (pointer: coarse) {
+  .xp-camera-mobile {
+    display: flex;
+    flex: none;
+    gap: 4px;
+    align-items: center;
+    justify-content: center;
+    padding: 3px 4px;
+    background: var(--xp-chrome);
+    color: #111;
+    font: 11px Tahoma, sans-serif;
+  }
+}

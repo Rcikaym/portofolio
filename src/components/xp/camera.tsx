@@ -78,7 +78,8 @@ export function CameraApp({ active }: { active: boolean }) {
     fontSize: number; fontBold: boolean; fontItalic: boolean;
   } | null>(null);
   const [cursor, setCursor] = useState<string | null>(null);
-  const [mirrored, setMirrored] = useState(true);
+  const [mirror, setMirror] = useState({ user: true, environment: false });
+  const mirrored = mirror[cam.facing];
   const [brushSize, setBrushSize] = useState(7);
   const [zoom, setZoom] = useState(1);
   const [delay, setDelay] = useState(0);
@@ -171,7 +172,7 @@ export function CameraApp({ active }: { active: boolean }) {
     }
     tick();
   }
-  const toggleMirror = () => setMirrored(m => !m);
+  const toggleMirror = () => setMirror(m => ({ ...m, [cam.facing]: !m[cam.facing] }));
   const cycleZoom = () => setZoom(z => z === 2 ? 1 : z + .5);
   const changeTool = (id: string) => {
     setPhoto(false);
@@ -255,6 +256,10 @@ export function CameraApp({ active }: { active: boolean }) {
         onClick={() => setPhoto(false)}>Exit</button>}
     </div>
     <div data-photo={photo && live} className={paint ? "xp-paint xp-mode-swap" : "xp-cam xp-mode-swap"} tabIndex={-1} onKeyDown={onKey}>
+      <div className="xp-camera-mobile">
+        <button className="cmd" aria-label="Flip camera" disabled={!live || cam.pending}
+          onClick={() => { cancel(); void cam.flip(); }}>⇄ Flip</button>
+      </div>
       <div className={paint ? "xp-paint__main" : "xp-cam__main"}>
         {paint && (
           <div className="xp-paint__side">
