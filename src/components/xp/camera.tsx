@@ -57,6 +57,7 @@ const BRUSH_SIZES = [3, 7, 12];
 export function CameraApp({ active }: { active: boolean }) {
   const { video: videoRef, streamRef, generation, ...cam } = useCamera(active);
   const gallery = usePhotos();
+  const [format, setFormat] = useState("3:4");
   const [paint, setPaint] = useState(false);
   const [photo, setPhoto] = useState(false);
   const [menu, setMenu] = useState(false);
@@ -255,8 +256,12 @@ export function CameraApp({ active }: { active: boolean }) {
       {photo && <button className="xp-camera-exit" aria-label="Exit photo-ready view"
         onClick={() => setPhoto(false)}>Exit</button>}
     </div>
-    <div data-photo={photo && live} className={paint ? "xp-paint xp-mode-swap" : "xp-cam xp-mode-swap"} tabIndex={-1} onKeyDown={onKey}>
-      <div className="xp-camera-mobile">
+    <div data-format={format} data-photo={photo && live} className={paint ? "xp-paint xp-mode-swap" : "xp-cam xp-mode-swap"} tabIndex={-1} onKeyDown={onKey}>
+      <div className="xp-camera-mobile" role="group" aria-label="Mobile camera">
+        {["4:3", "3:4", "9:16"].map(value => (
+          <button key={value} className="cmd" aria-pressed={format === value}
+            onClick={() => { cancel(); setFormat(value); }}>{value === "9:16" ? "Story 9:16" : value}</button>
+        ))}
         <button className="cmd" aria-label="Flip camera" disabled={!live || cam.pending}
           onClick={() => { cancel(); void cam.flip(); }}>⇄ Flip</button>
       </div>
