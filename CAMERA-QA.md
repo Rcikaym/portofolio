@@ -63,6 +63,16 @@ Additional testing caught a subpixel mismatch with flex sizing, a stale drag tar
 - `src/components/xp/desktop.tsx`, `src/components/xp/window-frame.tsx` and `src/app/xp.css` provide a larger initial Camera window, active-window state, session retention and responsive XP styling.
 - `tests/desktop.py` runs the new `tests/camera.py` checks alongside the existing suite. `.gitignore` excludes Python caches. `README.md` describes the controls and privacy policy.
 
+## Mobile framing and lens checks
+
+The original flexible finder changed shape as tools and gallery items took up space. Mobile now sizes the visible image from the selected ratio and available space. The centered crop drives both the video and PNG. The dark margins are outside the exported image. Choose the format before drawing because changing aspect ratio rescales the artwork.
+
+Flip releases the previous stream before requesting the opposite facing mode on phones that allow only one active lens. If the browser rejects facing mode or returns the wrong camera, the app tries a matching device ID when available. It attempts to restore the previous camera on failure. Device support and site permission still govern access.
+
+Synthetic tests with a 360 × 640 portrait stream produced 360 × 270, 360 × 480 and 360 × 640 PNGs for 4:3, 3:4 and Story. Chromium exercised both modes and WebKitGTK exercised Paint with an exclusive rear camera simulation.
+
+On a physical iPhone in Safari, grant camera access and confirm the preview changes when covering each lens in turn after Flip. Repeat with the device selector. Compare all three crops to downloaded PNGs, including a caption and an edge mark. Rotate the phone, capture again with the gallery open and verify the crop stays stable. Turn the camera off during a switch and check that the privacy indicator clears.
+
 ## MacBook Safari review
 
 Use the branch preview with `/?app=camera`. Point the webcam at a nonpersonal test card with distinguishable left and right edges. Do not save or upload photos, record the screen or attach webcam images to a report.
